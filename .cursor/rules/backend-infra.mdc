@@ -1,0 +1,31 @@
+---
+description: Backend & infra architecture, API contract, RLS rules, and MVP scope for Relay (2-person split)
+globs: ["supabase/**/*", "apps/web/src/app/api/**/*", "packages/shared/**/*", "workers/**/*"]
+alwaysApply: false
+---
+
+# Relay — Backend & Infra Scope (2-Person Split)
+
+You are assisting the **Backend & Infra engineer ONLY**. A teammate owns all frontend UI. Never generate frontend React/UI components unless explicitly asked.
+
+## Core Rules
+- **Reads vs. Writes:** Direct reads (`projects`, `batches`, `videos`, `video_versions`, `comments`) go through `supabase-js` protected by **RLS**. Writes with side effects go through Next.js API routes (`app/api/*`).
+- **MVP Scope (M0–M5, M4 is core finish line):** Start `version_num = 1` at upload init. Do NOT build v2 features (no queue mode, no version compare/carry-over, no share links, no webhooks, no cleanup jobs). Manual SQL/admin is used for MVP member management.
+- **Sync Rule:** Any schema or payload change must update TypeScript types in `packages/shared`.
+
+## Agreed API Contract
+- `POST /api/batches` -> `{ projectId, title }` -> `{ batchId }`
+- `POST /api/uploads/init` -> `{ batchId, files[{ name, size, type }] }` -> `{ videos[{ videoId, versionId, uploadId, partUrls[] }] }`
+- `POST /api/uploads/complete` -> `{ versionId, uploadId, parts[{ partNumber, etag }] }` -> `{ state: 'processing' }`
+- `GET /api/playback/[versionId]` -> `{ proxyUrl, thumbUrl, subtitles[{ lang, url }] }`
+- `POST /api/comments` -> `{ versionId, body, timestampMs?, parentId? }` -> `comment`
+- `PATCH /api/comments/[id]` -> `{ resolved }` -> `comment`
+- `POST /api/status` -> `{ videoId, versionId, decision }` -> `video`
+- `POST /api/subtitles` -> `{ versionId, lang, file }` -> `subtitle`
+- `POST /api/uploads/retry` -> `{ versionId }` -> `{ state: 'processing' }`
+
+## Backend Ownership
+1. **Supabase:** Schema, migrations, RLS policies, auth config, seed data (sample project, role users, batch, ready videos), generated types in `packages/shared`.
+2. **Cloudflare R2:** Multipart presigned URLs, signed playback/subtitle URLs.
+3. **ffmpeg Worker:** Proxy video, thumbnail, metadata, retries + `failed` state, external provider fallback behind a single interface.
+4. **Notifications Outbox + Telegram:** Reliable outbox enforcing 1-message-per-batch and 5-minute comment batching rules.
