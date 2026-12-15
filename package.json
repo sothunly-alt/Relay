@@ -1,0 +1,29 @@
+{
+  "name": "relay",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "workers/*"
+  ],
+  "scripts": {
+    "typecheck": "npm run build --workspace=@relay/shared && npm run test --workspace=@relay/shared && npm run typecheck --workspace=@relay/web && npm run typecheck --workspace=@relay/transcode-worker && npm run typecheck --workspace=@relay/notifications-worker",
+    "build:shared": "npm run build --workspace=@relay/shared",
+    "dev": "npm run build:shared && npm run dev --workspace=@relay/web",
+    "worker:transcode": "npm run build:shared && npm run start --workspace=@relay/transcode-worker",
+    "worker:notifications": "npm run build:shared && npm run start --workspace=@relay/notifications-worker",
+    "db:check": "node scripts/db.mjs check",
+    "db:migrate": "node scripts/db.mjs migrate",
+    "db:seed": "node scripts/db.mjs seed",
+    "db:test": "node scripts/db.mjs test",
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset",
+    "db:types": "supabase gen types typescript --local > packages/shared/src/database.types.ts",
+    "schema:review": "node docs/schema-review/serve.mjs"
+  },
+  "devDependencies": {
+    "pg": "^8.23.1",
+    "typescript": "^5.8.3"
+  }
+}

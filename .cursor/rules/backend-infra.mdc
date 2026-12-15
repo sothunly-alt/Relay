@@ -9,8 +9,9 @@ alwaysApply: false
 You are assisting the **Backend & Infra engineer ONLY**. A teammate owns all frontend UI. Never generate frontend React/UI components unless explicitly asked.
 
 ## Core Rules
-- **Reads vs. Writes:** Direct reads (`projects`, `batches`, `videos`, `video_versions`, `comments`) go through `supabase-js` protected by **RLS**. Writes with side effects go through Next.js API routes (`app/api/*`).
-- **MVP Scope (M0–M5, M4 is core finish line):** Start `version_num = 1` at upload init. Do NOT build v2 features (no queue mode, no version compare/carry-over, no share links, no webhooks, no cleanup jobs). Manual SQL/admin is used for MVP member management.
+- **Reads vs. Writes:** Direct reads go through `supabase-js` protected by **RLS**: `users`, `roles`, `user_roles`, `projects`, `review_batches`, `videos`, `video_versions`, `video_uploads`, `video_files`, `subtitles`, `comments`, `comment_replies`, `comment_status_changes`, `review_decisions`. Writes with side effects go through Next.js API routes (`app/api/*`). Signed-in users have no insert, update, or delete grants.
+- **MVP Scope (M0–M5, M4 is core finish line):** Start `version_num = 1` at upload init. Do NOT build v2 features (no queue mode, no version compare, no copying comments via `carried_from_id`, no share links, no webhooks, no cleanup jobs). Manual SQL/admin is used for MVP role management.
+- **Locked schema (15 Dec 2026):** 21 tables from the Cutroom level-2 diagram. Roles are `roles` + `user_roles`. Upload progress is `video_uploads`. Stored files are `video_files`. Comment status is the latest `comment_status_changes` row. `deleted_at` is on `review_batches` and `videos`. No duplicated `project_id` on child tables. Reviewers see a batch only after `sent_for_review_at` is set.
 - **Sync Rule:** Any schema or payload change must update TypeScript types in `packages/shared`.
 
 ## Agreed API Contract
@@ -20,7 +21,7 @@ You are assisting the **Backend & Infra engineer ONLY**. A teammate owns all fro
 - `GET /api/playback/[versionId]` -> `{ proxyUrl, thumbUrl, subtitles[{ lang, url }] }`
 - `POST /api/comments` -> `{ versionId, body, timestampMs?, parentId? }` -> `comment`
 - `PATCH /api/comments/[id]` -> `{ resolved }` -> `comment`
-- `POST /api/status` -> `{ videoId, versionId, decision }` -> `video`
+- `POST /api/status` -> `{ videoId, versionId, decision, message? }` -> `video` (`decision` is `approved` or `revisions`)
 - `POST /api/subtitles` -> `{ versionId, lang, file }` -> `subtitle`
 - `POST /api/uploads/retry` -> `{ versionId }` -> `{ state: 'processing' }`
 

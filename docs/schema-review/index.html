@@ -1,0 +1,1051 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relay · Database schema review</title>
+<style>
+:root{
+  --bg:#f5f7fb;--panel:#fff;--ink:#0f172a;--ink2:#334155;--muted:#64748b;--line:#e2e8f0;
+  --green:#15803d;--green-bg:#dcfce7;--blue:#1d4ed8;--blue-bg:#dbeafe;--amber:#b45309;--amber-bg:#fef3c7;
+  --red:#b91c1c;--red-bg:#fee2e2;--purple:#6d28d9;--purple-bg:#ede9fe;
+  --people:#4f46e5;--media:#0d9488;--review:#db2777;--jobs:#ea580c;
+  --sans:Inter,"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:"Cascadia Code","JetBrains Mono",ui-monospace,Consolas,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+body{overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+
+/* ---------- deck ---------- */
+.slide{position:fixed;inset:0 0 56px 0;display:none;overflow:auto;padding:44px 56px 32px}
+.slide.active{display:block;animation:in .25s ease}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.wrap{max-width:1200px;margin:0 auto}
+.hero{min-height:calc(100vh - 160px);display:flex;flex-direction:column;justify-content:center}
+.kicker{font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+h1{font-size:56px;line-height:1.04;letter-spacing:-.03em;margin:0 0 16px}
+h2{font-size:34px;line-height:1.15;letter-spacing:-.02em;margin:0 0 10px}
+h3{font-size:17px;line-height:1.3;margin:0 0 8px}
+.lead{font-size:18px;line-height:1.55;color:var(--ink2);margin:0 0 26px;max-width:940px}
+.small{font-size:13px!important;color:var(--muted)!important;margin-top:10px!important}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.split{grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);align-items:start;margin-top:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;box-shadow:0 1px 2px rgba(15,23,42,.05)}
+.card p,.card li{font-size:14.5px;line-height:1.55;color:var(--ink2);margin:0}
+.card p+p{margin-top:8px}
+.card ul{margin:4px 0 0;padding-left:18px}
+.card li+li{margin-top:6px}
+.stack>.card+.card{margin-top:14px}
+.top-green{border-top:4px solid var(--green)}.top-amber{border-top:4px solid var(--amber)}.top-blue{border-top:4px solid var(--blue)}.top-red{border-top:4px solid var(--red)}.top-purple{border-top:4px solid var(--purple)}
+.row-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.row-title h3{margin:0}
+code{font-family:var(--mono);font-size:.86em;background:#eef2f7;padding:1px 5px;border-radius:5px}
+h2 code,h3 code{font-size:.92em;background:none;padding:0}
+pre{font-family:var(--mono);font-size:12.5px;line-height:1.6;background:#0f172a;color:#e2e8f0;padding:14px 16px;border-radius:12px;overflow:auto;margin:12px 0 0;white-space:pre}
+.split>pre{margin:0}
+pre .c{color:#94a3b8;font-style:italic}
+.tag{display:inline-flex;align-items:center;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.tag.green{color:var(--green);background:var(--green-bg)}.tag.amber{color:var(--amber);background:var(--amber-bg)}.tag.blue{color:var(--blue);background:var(--blue-bg)}.tag.red{color:var(--red);background:var(--red-bg)}.tag.purple{color:var(--purple);background:var(--purple-bg)}.tag.gray{color:#475569;background:#eef2f7}
+
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:8px 0 28px;max-width:1040px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.stat b{display:block;font-size:30px;letter-spacing:-.02em}
+.stat span{font-size:13px;color:var(--muted)}
+.cta{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+.btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 15px;font-size:14px;font-weight:650}
+.btn:hover{border-color:#94a3b8}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+.hint{font-size:13px;color:var(--muted);margin:0}
+
+.chip-group+.chip-group{margin-top:14px}
+.chip-group h4{margin:0 0 7px;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:7px;font:600 13px var(--mono);padding:6px 10px;border-radius:9px;border:1px solid var(--line);background:#fff}
+.chip::before{content:"";width:9px;height:9px;border-radius:3px;background:var(--c)}
+
+.steps{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:12px;counter-reset:s;max-width:1000px}
+.steps li{counter-increment:s;display:grid;grid-template-columns:40px 130px minmax(0,1fr);align-items:center;gap:14px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;font-size:15px;line-height:1.5;color:var(--ink2)}
+.steps li::before{content:counter(s);width:36px;height:36px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:800}
+.steps b{color:var(--ink)}
+
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 16px}
+.toast{font-size:13px;font-weight:700;color:var(--green);opacity:0;transition:opacity .2s}
+.toast.show{opacity:1}
+.decisions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.dq{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.dq h3{margin:0;font-size:15.5px;flex:1}
+.num{flex:none;width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center}
+.opt{display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;background:#f8fafc;border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;font-size:13.5px;line-height:1.45;color:var(--ink2);margin-top:7px}
+.opt:hover{border-color:#94a3b8}
+.opt.on{border-color:var(--blue);background:#eff6ff;color:var(--ink)}
+.opt .radio{flex:none;width:16px;height:16px;border-radius:50%;border:2px solid #94a3b8;margin-top:2px}
+.opt.on .radio{border-color:var(--blue);background:radial-gradient(circle,var(--blue) 0 3.5px,transparent 4.5px)}
+.opt em{font-style:normal;font-size:10.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--green);background:var(--green-bg);padding:1px 6px;border-radius:999px;margin-left:8px;white-space:nowrap}
+.copy-out{width:100%;min-height:160px;margin-top:14px;font:12.5px/1.5 var(--mono);border:1px solid var(--line);border-radius:10px;padding:10px}
+
+/* ---------- ER diagram ---------- */
+#er{padding:16px 20px 12px}
+#er.active{display:flex;flex-direction:column}
+.er-head{display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap;margin-bottom:10px}
+.er-head h2{font-size:22px;margin:0}
+.er-caption{font-size:12.5px;color:var(--muted);margin-top:2px}
+.seg{display:inline-flex;background:#e6eaf1;border-radius:10px;padding:3px;gap:2px}
+.seg button{border:0;background:none;padding:6px 11px;border-radius:8px;font-size:13px;font-weight:650;color:var(--ink2)}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(15,23,42,.15)}
+.legend{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;font-size:12px;color:var(--ink2)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.push{margin-left:auto}
+.er-stage{flex:1;min-height:0;overflow:auto;display:flex;border:1px solid var(--line);border-radius:14px;background:#fbfcfe radial-gradient(#dfe5ee 1px,transparent 1px) 0 0/18px 18px}
+.er-sizer{position:relative;flex:none;margin:auto}
+.er-inner{position:absolute;left:0;top:0;width:max-content;transform-origin:0 0;padding:26px 60px 26px 32px}
+.er-svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.er-cols{position:relative;z-index:1;display:flex;align-items:flex-start;gap:60px}
+.er-col{flex:none;width:280px;display:flex;flex-direction:column;gap:24px}
+.er-card{background:#fff;border:1px solid #c9d2df;border-radius:10px;overflow:hidden;box-shadow:0 2px 8px rgba(15,23,42,.07)}
+.er-card header{height:32px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px;color:#fff;font:700 13px var(--mono);cursor:help}
+.er-card header .badge{font:800 9.5px var(--sans);letter-spacing:.06em;text-transform:uppercase;background:#fff;color:var(--red);padding:2px 7px;border-radius:999px}
+.er-card.deferred{border:1.5px dashed #dc2626;opacity:.62}
+.er-card.deferred header{background:#94a3b8!important}
+.er-row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;column-gap:6px;height:20px;padding:0 10px 0 6px;border-top:1px solid #eef1f6;font:11.5px/20px var(--mono);white-space:nowrap}
+.er-row .k{display:flex;gap:2px}
+.er-row .k i{font:800 8px/1 var(--sans);padding:2px;border-radius:3px}
+.k .pk{color:#a16207;background:#fef3c7}.k .fk{color:#1d4ed8;background:#dbeafe}.k .uk{color:#6d28d9;background:#ede9fe}
+.er-row .n{overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.er-row .t{color:var(--muted);font-size:10.5px}
+.er-row .mk{display:inline-block;width:11px;font-weight:800}
+.er-row.has-note{cursor:help}
+.er-row:hover{box-shadow:inset 3px 0 0 var(--ink)}
+.s-add{background:#effdf3}.s-add .n,.s-add .mk{color:var(--green)}
+.s-change{background:#fff8e6}.s-change .mk{color:#d97706}
+.s-drop{background:#fff4f4}.s-drop .n,.s-drop .t{color:var(--red);text-decoration:line-through}.s-drop .mk{color:var(--red)}
+.s-decide{background:#f6f2ff}.s-decide .mk{color:var(--purple)}
+.er-info{margin-top:10px;min-height:42px;display:flex;align-items:baseline;gap:8px;background:#fff;border:1px solid var(--line);border-left:4px solid #94a3b8;border-radius:12px;padding:10px 14px;font-size:14px;line-height:1.5;color:var(--ink2)}
+.er-info b{font-family:var(--mono);color:var(--ink);white-space:nowrap}
+.er-info[data-tone=add]{border-left-color:#16a34a}.er-info[data-tone=change]{border-left-color:#d97706}.er-info[data-tone=drop],.er-info[data-tone=defer]{border-left-color:#dc2626}.er-info[data-tone=decide]{border-left-color:#7c3aed}
+.rel{fill:none;stroke-width:1.5;transition:opacity .15s}
+.rel.base{stroke:#64748b}.rel.drop{stroke:#dc2626;stroke-dasharray:5 4}.rel.add{stroke:#16a34a;stroke-dasharray:6 3}
+.er-svg.dim .rel{opacity:.1}.er-svg.dim .rel.hl{opacity:1;stroke-width:2.5}
+
+/* ---------- bottom bar ---------- */
+.bar{position:fixed;left:0;right:0;bottom:0;height:56px;display:flex;align-items:center;gap:16px;padding:0 18px;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-top:1px solid var(--line);z-index:10}
+.brand{font-weight:800;font-size:13px;white-space:nowrap}
+.brand span{color:var(--muted);font-weight:600}
+.dots{flex:1;display:flex;justify-content:center;gap:6px;flex-wrap:wrap}
+.dots button{width:9px;height:9px;padding:0;border:0;border-radius:50%;background:#cbd5e1;transition:width .2s}
+.dots button.on{background:var(--ink);width:22px;border-radius:5px}
+.ctrl{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ctrl button{border:1px solid var(--line);background:#fff;border-radius:8px;width:34px;height:30px;font-size:15px;color:var(--ink)}
+.progress{position:absolute;left:0;right:0;top:-1px;height:2px}
+.progress i{display:block;height:100%;width:0;background:var(--ink);transition:width .25s}
+
+@media (max-width:1100px){.g3,.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.decisions,.split{grid-template-columns:1fr}}
+@media (max-width:760px){.g2,.g3,.stats{grid-template-columns:1fr}.slide{padding:28px 20px}h1{font-size:40px}.steps li{grid-template-columns:40px minmax(0,1fr)}.steps li span{grid-column:2}}
+</style>
+</head>
+<body>
+<main id="deck">
+
+<!-- 1 · Title -->
+<section class="slide" data-title="Title">
+  <div class="wrap hero">
+    <p class="kicker">Relay · Backend &amp; Infra · Dec 3, 2026</p>
+    <h1>Database schema review</h1>
+    <p class="lead">Feedback on <code>ER-diagram-draft.pdf</code> (30 Nov 2026): what we keep, what we defer to v2, and what to harden before the migrations are written.</p>
+    <div class="stats">
+      <div class="stat"><b>13 → 11</b><span>tables for MVP</span></div>
+      <div class="stat"><b>6</b><span>strengths to keep</span></div>
+      <div class="stat"><b>6</b><span>scope / contract items</span></div>
+      <div class="stat"><b>5</b><span>technical fixes</span></div>
+      <div class="stat"><b>6</b><span>decisions for the team</span></div>
+    </div>
+    <div class="cta">
+      <button class="btn primary" data-go="3">Open the ER diagram →</button>
+      <button class="btn" data-go="2">Start with the summary</button>
+      <button class="btn" data-go="12">Jump to decisions</button>
+    </div>
+    <p class="hint">← / → to navigate · F for fullscreen · on the diagram, 1 / 2 / 3 switch views</p>
+  </div>
+</section>
+
+<!-- 2 · Summary -->
+<section class="slide" data-title="Summary">
+  <div class="wrap">
+    <p class="kicker">Summary</p>
+    <h2>Strong foundation: trim v2 scope, harden the background work</h2>
+    <p class="lead">The draft is well-normalized and cleanly grouped. Most feedback is about MVP scope, and about making the job and notification tables safe under retries and concurrency.</p>
+    <div class="grid g3">
+      <div class="card top-green">
+        <div class="row-title"><h3>Keep</h3><span class="tag green">6 strengths</span></div>
+        <ul>
+          <li><code>profiles</code> for PostgREST joins</li>
+          <li><code>processing_jobs</code> split from versions</li>
+          <li><code>reviews</code> audit trail</li>
+          <li><code>videos.position</code> ordering</li>
+          <li>Vendor-agnostic storage keys</li>
+          <li>Short, clear enums</li>
+        </ul>
+      </div>
+      <div class="card top-amber">
+        <div class="row-title"><h3>Trim or align</h3><span class="tag amber">6 items</span></div>
+        <ul>
+          <li><code>carried_from_id</code> → v2</li>
+          <li><code>batch_reviewers</code> → v2</li>
+          <li><code>deleted_at</code> → drop for MVP</li>
+          <li><code>workers</code> → drop (or heartbeat only)</li>
+          <li>Comment <code>state</code> vs. the API contract</li>
+          <li><code>reviews.message</code> vs. the API contract</li>
+        </ul>
+      </div>
+      <div class="card top-blue">
+        <div class="row-title"><h3>Harden</h3><span class="tag blue">5 fixes</span></div>
+        <ul>
+          <li><code>notifications</code>: status, locking, 2 partial unique indexes</li>
+          <li><code>processing_jobs</code>: one active job per version + provider columns</li>
+          <li>Composite FKs for tenant consistency</li>
+          <li><code>profiles</code>: signup trigger + private RLS</li>
+          <li>Missing columns and <code>CHECK</code> guardrails</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3 · ER diagram -->
+<section class="slide" id="er" data-title="ER diagram">
+  <div class="er-head">
+    <div>
+      <h2>ER diagram</h2>
+      <div class="er-caption" id="er-caption"></div>
+    </div>
+    <div class="seg" id="view-seg">
+      <button data-view="draft">1 · Draft (PDF)</button>
+      <button data-view="changes">2 · Changes</button>
+      <button data-view="proposed">3 · Proposed MVP</button>
+    </div>
+    <div class="legend" id="legend-status">
+      <span><i style="background:#16a34a"></i>+ add</span>
+      <span><i style="background:#d97706"></i>~ change</span>
+      <span><i style="background:#dc2626"></i>− drop / v2</span>
+      <span><i style="background:#7c3aed"></i>? team decision</span>
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--people)"></i>People &amp; access</span>
+      <span><i style="background:var(--media)"></i>Batches, videos, files</span>
+      <span><i style="background:var(--review)"></i>Review</span>
+      <span><i style="background:var(--jobs)"></i>Background work</span>
+    </div>
+    <div class="seg push" id="zoom-seg">
+      <button data-zoom="fit" class="on">Fit</button>
+      <button data-zoom="100">100%</button>
+    </div>
+  </div>
+  <div class="er-stage" id="er-stage">
+    <div class="er-sizer" id="er-sizer">
+      <div class="er-inner" id="er-inner">
+        <svg class="er-svg" id="er-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div class="er-cols" id="er-cols"></div>
+      </div>
+    </div>
+  </div>
+  <div class="er-info" id="er-info"></div>
+</section>
+
+<!-- 4 · Keep -->
+<section class="slide" data-title="Keep">
+  <div class="wrap">
+    <p class="kicker">What's good</p>
+    <h2>Adopt these as-is</h2>
+    <p class="lead">These are real improvements over a minimal schema. The migrations should follow the draft here.</p>
+    <div class="grid g3">
+      <div class="card top-green"><h3><code>profiles</code> (id = auth.users.id)</h3><p>PostgREST can't join <code>auth.users</code>. With <code>profiles</code>, the frontend reads <code>comments(*, author:profiles(full_name))</code> directly, with no custom API wrapper.</p></div>
+      <div class="card top-green"><h3><code>processing_jobs</code> split from versions</h3><p>Retry and lease state (<code>attempts</code>, <code>run_after</code>, <code>locked_at</code>, <code>locked_by</code>) stays out of <code>video_versions</code>, and it's the natural home for the ffmpeg → external-provider fallback.</p></div>
+      <div class="card top-green"><h3><code>reviews</code> history</h3><p>An append-only record of who decided what on which version, while <code>videos.status</code> stays denormalized for fast list rendering.</p></div>
+      <div class="card top-green"><h3><code>videos.position</code></h3><p>Deterministic order inside a batch. <code>POST /api/uploads/init</code> inserts several files in one transaction, so their <code>created_at</code> values are identical.</p></div>
+      <div class="card top-green"><h3>Vendor-agnostic storage &amp; metadata</h3><p><code>master_key</code>, <code>proxy_key</code>, <code>thumb_key</code>, <code>proxy_size_bytes</code>, <code>progress_pct</code>, <code>note_to_reviewer</code>, and <code>subtitles.original_format</code> (accept <code>.srt</code>, serve <code>.vtt</code>).</p></div>
+      <div class="card top-green"><h3>Short, clear enums</h3><p><code>video_status</code>: pending · revisions · approved</p><p><code>review_decision</code>: approved · revisions</p><p><code>version_state</code>: uploading · processing · ready · failed</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 5 · MVP scope -->
+<section class="slide" data-title="MVP scope">
+  <div class="wrap">
+    <p class="kicker">MVP scope (M0–M5)</p>
+    <h2>Defer or drop for MVP</h2>
+    <p class="lead">Our scope rule: no queue mode, no version compare or carry-over, no share links, no webhooks, no cleanup jobs, and members are managed by manual SQL.</p>
+    <div class="grid g2">
+      <div class="card top-red"><div class="row-title"><h3><code>comments.carried_from_id</code></h3><span class="tag red">Defer to v2</span></div><p>Carrying comments across versions is explicitly v2. Adding it later is one nullable column, so there's no risk in waiting.</p></div>
+      <div class="card top-red"><div class="row-title"><h3><code>batch_reviewers</code></h3><span class="tag red">Defer to v2</span></div><p><code>POST /api/batches</code> only takes <code>{ projectId, title }</code> and no route manages reviewers. If RLS depends on this table, every new batch is invisible to reviewers until someone inserts rows by hand. For MVP, use the project-level <code>members.role = 'reviewer'</code>.</p></div>
+      <div class="card top-red"><div class="row-title"><h3><code>batches.deleted_at</code> · <code>videos.deleted_at</code></h3><span class="tag red">Drop for MVP</span></div><p>No delete endpoints and no cleanup jobs yet. Soft delete means every policy and query must filter <code>deleted_at IS NULL</code>, and child rows (versions, comments) must check their parents too.</p></div>
+      <div class="card top-red"><div class="row-title"><h3><code>workers</code></h3><span class="tag red">Drop (or heartbeat only)</span></div><p><code>processing_jobs.locked_by</code> + <code>locked_at</code> already recover stale locks. <code>current_job_id</code> assumes one job per worker and breaks as soon as a worker runs two ffmpeg jobs at once.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 · API contract -->
+<section class="slide" data-title="API contract">
+  <div class="wrap">
+    <p class="kicker">API contract alignment · frontend impact</p>
+    <h2>Two fields need a team decision</h2>
+    <p class="lead">Both change what the frontend sends, so we agree first, then the types in <code>packages/shared</code> get updated.</p>
+    <div class="grid g2">
+      <div class="card top-purple">
+        <div class="row-title"><h3><code>comments.state</code> (open · fixed · resolved)</h3><span class="tag purple">Decide</span></div>
+        <p>The contract today is a boolean. Option A keeps it and drops <code>fixed_by</code> / <code>fixed_at</code>. Option B keeps three states, and we decide who may set <em>fixed</em> (editor) vs. <em>resolved</em> (reviewer).</p>
+<pre><span class="c">// A: current contract (recommended for MVP)</span>
+PATCH /api/comments/[id]  { resolved: boolean }
+
+<span class="c">// B: three states</span>
+PATCH /api/comments/[id]  { state: 'open' | 'fixed' | 'resolved' }</pre>
+      </div>
+      <div class="card top-purple">
+        <div class="row-title"><h3><code>reviews.message</code></h3><span class="tag purple">Decide</span></div>
+        <p><code>POST /api/status</code> has no field for it today. Recommended: keep the column and add an optional field.</p>
+<pre><span class="c">// packages/shared</span>
+interface UpdateVideoStatusRequest {
+  videoId: string;
+  versionId: string;
+  decision: 'approved' | 'revisions';
+  message?: string; <span class="c">// → reviews.message</span>
+}</pre>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <div class="row-title"><h3>Naming: the M1 code will follow the draft</h3><span class="tag blue">Frontend: code against these names</span></div>
+      <p><code>project_members</code> → <code>members</code> · <code>project_role</code> → <code>member_role</code> · <code>notification_outbox</code> → <code>notifications</code> · <code>in_review / changes_requested</code> → <code>pending / revisions</code> · <code>source_r2_key / proxy_r2_key</code> → <code>master_key / proxy_key</code> · new tables: <code>profiles</code>, <code>reviews</code>, <code>processing_jobs</code></p>
+    </div>
+  </div>
+</section>
+
+<!-- 7 · notifications -->
+<section class="slide" data-title="Fix: notifications">
+  <div class="wrap">
+    <p class="kicker">Fix 1 of 5 · Background work</p>
+    <h2><code>notifications</code>: make the outbox reliable</h2>
+    <div class="grid split">
+      <div class="stack">
+        <div class="card top-red"><h3>Problem</h3><p>With only <code>sent_at</code> + <code>attempts</code>, a permanently failed row still has <code>sent_at IS NULL</code>. It gets re-scanned on every tick forever, and two overlapping ticks can both send it, producing duplicate Telegram messages.</p></div>
+        <div class="card top-blue"><h3>Fix</h3><ul>
+          <li>Add <code>status</code> (pending · processing · sent · failed), <code>max_attempts</code>, <code>locked_at</code></li>
+          <li>Claim rows with <code>FOR UPDATE SKIP LOCKED</code>, so nothing is sent twice</li>
+          <li>Two partial unique indexes enforce both Telegram rules in Postgres instead of app code</li>
+          <li>New comments upsert into the open digest; <code>send_after</code> stays at first comment + 5 min</li>
+        </ul></div>
+      </div>
+<pre><span class="c">-- Rule 1: one batch_ready message per batch, ever</span>
+CREATE UNIQUE INDEX notifications_batch_ready_once
+  ON notifications (group_key)
+  WHERE type = 'batch_ready';
+
+<span class="c">-- Rule 2: one open 5-minute comment digest per group</span>
+CREATE UNIQUE INDEX notifications_comment_digest_open
+  ON notifications (group_key)
+  WHERE type = 'new_comment' AND status = 'pending';
+
+<span class="c">-- Worker claim: overlapping ticks never double-send</span>
+UPDATE notifications
+SET status = 'processing', locked_at = now(),
+    attempts = attempts + 1
+WHERE id IN (
+  SELECT id FROM notifications
+  WHERE status = 'pending' AND send_after &lt;= now()
+  ORDER BY send_after
+  LIMIT 20
+  FOR UPDATE SKIP LOCKED
+)
+RETURNING *;</pre>
+    </div>
+  </div>
+</section>
+
+<!-- 8 · processing_jobs -->
+<section class="slide" data-title="Fix: processing_jobs">
+  <div class="wrap">
+    <p class="kicker">Fix 2 of 5 · Background work</p>
+    <h2><code>processing_jobs</code>: one active job per version</h2>
+    <div class="grid split">
+      <div class="stack">
+        <div class="card top-red"><h3>Problem</h3><p>A double-clicked <code>POST /api/uploads/retry</code> or a repeated <code>/api/uploads/complete</code> can enqueue two transcodes for the same version. And <code>kind</code> as free text accepts typos.</p></div>
+        <div class="card top-blue"><h3>Fix</h3><ul>
+          <li>Partial unique index: at most one <code>queued</code> / <code>running</code> job per <code>(version_id, kind)</code></li>
+          <li>Enqueue with <code>ON CONFLICT DO NOTHING</code>, so retry and complete become idempotent</li>
+          <li><code>provider</code> + <code>external_job_id</code> live on the job: the external fallback belongs here, not on <code>video_versions</code></li>
+          <li><code>kind</code> becomes an enum (<code>job_kind</code>)</li>
+          <li>Stale lock: a <code>running</code> job whose <code>locked_at</code> is older than the lease goes back to <code>queued</code></li>
+        </ul></div>
+      </div>
+<pre>CREATE TYPE job_kind AS ENUM ('transcode');
+
+CREATE TABLE processing_jobs (
+  id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  version_id      uuid NOT NULL REFERENCES video_versions (id),
+  kind            job_kind  NOT NULL DEFAULT 'transcode',
+  state           job_state NOT NULL DEFAULT 'queued',
+  <span class="c">-- … attempts, max_attempts, run_after, locked_at, locked_by …</span>
+  provider        text NOT NULL DEFAULT 'ffmpeg',
+  external_job_id text
+);
+
+<span class="c">-- at most one active job per version + kind</span>
+CREATE UNIQUE INDEX processing_jobs_one_active
+  ON processing_jobs (version_id, kind)
+  WHERE state IN ('queued', 'running');
+
+<span class="c">-- retry / complete are now idempotent</span>
+INSERT INTO processing_jobs (version_id, kind)
+VALUES ($1, 'transcode')
+ON CONFLICT (version_id, kind)
+  WHERE state IN ('queued', 'running')
+DO NOTHING;</pre>
+    </div>
+  </div>
+</section>
+
+<!-- 9 · tenant consistency -->
+<section class="slide" data-title="Fix: tenant consistency">
+  <div class="wrap">
+    <p class="kicker">Fix 3 of 5 · Integrity &amp; RLS</p>
+    <h2>Make cross-project mix-ups impossible</h2>
+    <div class="grid g2" style="margin-top:18px;align-items:start">
+      <div class="card top-blue">
+        <h3>Composite foreign keys</h3>
+        <p>Plain FKs allow a video in project A to point at a batch in project B. Composite FKs rule that out at the database level.</p>
+<pre><span class="c">-- a video can't point at another project's batch</span>
+ALTER TABLE videos
+  ADD FOREIGN KEY (batch_id, project_id)
+  REFERENCES batches (id, project_id);
+
+<span class="c">-- a review can't pair a video with another video's version</span>
+ALTER TABLE reviews
+  ADD FOREIGN KEY (version_id, video_id)
+  REFERENCES video_versions (id, video_id);
+
+<span class="c">-- replies stay on the same version</span>
+ALTER TABLE comments
+  ADD FOREIGN KEY (parent_id, version_id)
+  REFERENCES comments (id, version_id),
+  ADD CHECK (parent_id &lt;&gt; id);</pre>
+        <p class="small">Needs <code>UNIQUE (id, project_id)</code> on batches, <code>UNIQUE (id, video_id)</code> on video_versions, <code>UNIQUE (id, version_id)</code> on comments.</p>
+      </div>
+      <div class="card top-purple">
+        <div class="row-title"><h3>RLS join depth</h3><span class="tag purple">Decide</span></div>
+        <p>To check access to one comment, RLS walks <code>comments → video_versions → videos → members</code>: 3 joins on every row of every supabase-js read.</p>
+        <ul>
+          <li><b>A (recommended):</b> add <code>project_id</code> to <code>video_versions</code>, <code>subtitles</code>, <code>comments</code>, <code>reviews</code>, guarded by composite FKs so it can't drift. Every policy becomes one membership check.</li>
+          <li><b>B:</b> stay normalized. Index every FK column and route RLS through <code>SECURITY DEFINER</code> helpers in a <code>private</code> schema.</li>
+        </ul>
+<pre>CREATE POLICY comments_read ON comments
+  FOR SELECT TO authenticated
+  USING (private.is_member(project_id)); <span class="c">-- 1 hop</span></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 · profiles + guardrails -->
+<section class="slide" data-title="Fix: profiles &amp; guardrails">
+  <div class="wrap">
+    <p class="kicker">Fixes 4 &amp; 5 of 5</p>
+    <h2><code>profiles</code> privacy + missing guardrails</h2>
+    <div class="grid g2" style="margin-top:18px;align-items:start">
+      <div class="card top-blue">
+        <h3>4 · <code>profiles</code>: signup trigger + private RLS</h3>
+        <p>Every <code>created_by</code>, <code>author_id</code>, <code>uploaded_by</code> and <code>reviewer_id</code> references <code>profiles</code>, so the row must exist before a user's first action.</p>
+<pre>CREATE FUNCTION private.handle_new_user()
+RETURNS trigger LANGUAGE plpgsql
+SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  INSERT INTO public.profiles (id, full_name)
+  VALUES (NEW.id, NEW.raw_user_meta_data -&gt;&gt; 'full_name');
+  RETURN NEW;
+END $$;
+
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION private.handle_new_user();
+
+CREATE POLICY profiles_read ON profiles
+  FOR SELECT TO authenticated
+  USING (id = auth.uid() OR private.shares_project_with(id));</pre>
+        <p class="small">Never <code>USING (true)</code>: it would leak <code>full_name</code> and <code>telegram_username</code> across projects.</p>
+      </div>
+      <div class="card top-blue">
+        <h3>5 · Missing columns &amp; CHECK constraints</h3>
+        <ul>
+          <li><code>projects.telegram_thread_id</code>: optional Telegram forum topic</li>
+          <li><code>projects.telegram_events</code>: <code>NOT NULL</code> with an all-on default</li>
+          <li><code>videos.current_version_id</code>: latest version, validated to belong to the same video</li>
+        </ul>
+<pre>CHECK (progress_pct BETWEEN 0 AND 100)
+CHECK (size_bytes &gt; 0)
+CHECK (version_num &gt;= 1)
+CHECK (state &lt;&gt; 'ready' OR proxy_key IS NOT NULL)
+CHECK (timestamp_ms &gt;= 0)</pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 11 · MVP table set -->
+<section class="slide" data-title="MVP table set">
+  <div class="wrap">
+    <p class="kicker">Recommendation</p>
+    <h2>13 tables → 11 for MVP</h2>
+    <p class="lead">Everything deferred can be added later without rewriting what we ship now.</p>
+    <div class="grid g2" style="align-items:start">
+      <div class="card top-green">
+        <div class="row-title"><h3>Keep · 11 tables</h3></div>
+        <div class="chip-group"><h4>People &amp; access</h4><div class="chips">
+          <span class="chip" style="--c:var(--people)">profiles</span><span class="chip" style="--c:var(--people)">projects</span><span class="chip" style="--c:var(--people)">members</span>
+        </div></div>
+        <div class="chip-group"><h4>Batches, videos, files</h4><div class="chips">
+          <span class="chip" style="--c:var(--media)">batches</span><span class="chip" style="--c:var(--media)">videos</span><span class="chip" style="--c:var(--media)">video_versions</span><span class="chip" style="--c:var(--media)">subtitles</span>
+        </div></div>
+        <div class="chip-group"><h4>Review</h4><div class="chips">
+          <span class="chip" style="--c:var(--review)">comments</span><span class="chip" style="--c:var(--review)">reviews</span>
+        </div></div>
+        <div class="chip-group"><h4>Background work</h4><div class="chips">
+          <span class="chip" style="--c:var(--jobs)">notifications</span><span class="chip" style="--c:var(--jobs)">processing_jobs</span>
+        </div></div>
+      </div>
+      <div class="card top-red">
+        <div class="row-title"><h3>Defer to v2</h3></div>
+        <ul>
+          <li><code>batch_reviewers</code>: use the project-level reviewer role</li>
+          <li><code>workers</code>: or heartbeat only (<code>worker_id</code>, <code>last_seen_at</code>)</li>
+          <li><code>comments.carried_from_id</code>: version carry-over is v2</li>
+          <li><code>batches.deleted_at</code>, <code>videos.deleted_at</code>: no delete flow yet</li>
+          <li>Comment <em>fixed</em> state: unless the frontend already needs it</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 12 · Decisions -->
+<section class="slide" data-title="Decisions">
+  <div class="wrap">
+    <p class="kicker">For the team · click to record</p>
+    <h2>6 decisions to lock in</h2>
+    <div class="toolbar">
+      <button class="btn" id="use-rec">Pick all recommended</button>
+      <button class="btn" id="reset-dec">Reset</button>
+      <button class="btn primary" id="copy-dec">Copy decisions</button>
+      <span class="hint" id="dec-count"></span>
+      <span class="toast" id="toast"></span>
+    </div>
+    <div class="decisions" id="decisions"></div>
+    <textarea id="copy-out" class="copy-out" hidden readonly></textarea>
+  </div>
+</section>
+
+<!-- 13 · Next steps -->
+<section class="slide" data-title="Next steps">
+  <div class="wrap">
+    <p class="kicker">Next steps</p>
+    <h2>After this meeting</h2>
+    <ol class="steps">
+      <li><b>Team</b><span>Lock the 6 decisions on the previous slide and send the copied summary to backend.</span></li>
+      <li><b>Backend</b><span>Rewrite the M1 migrations to the agreed schema, with RLS policies, isolation tests, and seed data (sample project, one user per role, a batch with ready videos).</span></li>
+      <li><b>Shared types</b><span>Regenerate <code>packages/shared</code> and apply the contract changes (<code>message?</code>, comment state).</span></li>
+      <li><b>Then M2</b><span>R2 multipart upload and signed playback URLs. The frontend builds against the seed data in parallel.</span></li>
+    </ol>
+  </div>
+</section>
+
+</main>
+
+<nav class="bar">
+  <div class="progress"><i id="progress"></i></div>
+  <div class="brand">Relay <span>· Schema review</span></div>
+  <div class="dots" id="dots"></div>
+  <div class="ctrl">
+    <button id="prev" title="Previous (←)">←</button>
+    <span id="counter"></span>
+    <button id="next" title="Next (→)">→</button>
+    <button id="fs" title="Fullscreen (F)">⛶</button>
+  </div>
+</nav>
+
+<script>
+(() => {
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+
+  /* ================= ER data ================= */
+  const GROUP_COLORS = { people: '#4f46e5', media: '#0d9488', review: '#db2777', jobs: '#ea580c' };
+  const c = (n, t, k = '', s = 'keep', note = '', extra = {}) => ({ n, t, k, s, note, ...extra });
+  const PID = `Recommended (team decision): a denormalized project_id guarded by a composite FK, so every RLS check is one membership lookup instead of 2–3 joins.`;
+  const DEL = `Drop for MVP: there is no delete endpoint or cleanup job yet. Soft delete would force deleted_at IS NULL into every RLS policy and query, including child tables.`;
+
+  const TABLES = [
+    { name: 'profiles', group: 'people', col: 0, s: 'keep',
+      note: `Keep. profiles.id = auth.users.id, so supabase-js can embed author names (auth.users is not exposed through PostgREST). Add an AFTER INSERT trigger on auth.users, and limit reads to yourself + people who share a project.`,
+      cols: [
+        c('id', 'uuid', 'PK', 'keep', `Same value as auth.users.id. Created by a trigger when the user signs up.`),
+        c('full_name', 'text'),
+        c('telegram_username', 'text', '', 'change', `Private: readable only by people who share a project with this user. Never USING (true).`),
+        c('created_at', 'timestamptz'),
+      ] },
+    { name: 'members', group: 'people', col: 0, s: 'keep',
+      note: `Keep. Project-level roles (editor, reviewer, admin) drive all RLS. Managed by manual SQL in MVP.`,
+      cols: [c('project_id', 'uuid', 'PK FK'), c('user_id', 'uuid', 'PK FK'), c('role', 'member_role'), c('created_at', 'timestamptz')] },
+    { name: 'batch_reviewers', group: 'people', col: 0, s: 'defer',
+      note: `Defer to v2. POST /api/batches only takes { projectId, title } and no route manages per-batch reviewers, so RLS would hide every new batch from reviewers until someone inserts rows by hand. MVP: members.role = 'reviewer' sees the project's batches.`,
+      cols: [c('batch_id', 'uuid', 'PK FK'), c('user_id', 'uuid', 'PK FK'), c('created_at', 'timestamptz')] },
+
+    { name: 'projects', group: 'people', col: 1, s: 'change',
+      note: `Keep, plus an optional Telegram topic id and a non-null default for telegram_events.`,
+      cols: [
+        c('id', 'uuid', 'PK'), c('name', 'text'), c('telegram_chat_id', 'text'),
+        c('telegram_thread_id', 'text', '', 'add', `Optional: post into a Telegram forum topic instead of the main chat.`),
+        c('telegram_events', 'jsonb', '', 'change', `NOT NULL with an all-on default {"batch_ready":true,"revisions_requested":true,"approved":true,"new_comment":true}, so the sender never handles NULL.`),
+        c('created_by', 'uuid', 'FK'), c('created_at', 'timestamptz'),
+      ] },
+    { name: 'batches', group: 'media', col: 1, s: 'change',
+      note: `Keep. Add UNIQUE (id, project_id) as the target of the videos composite FK, and drop deleted_at for MVP.`,
+      cols: [
+        c('id', 'uuid', 'PK', 'change', `Add UNIQUE (id, project_id) so videos can use a composite FK.`),
+        c('project_id', 'uuid', 'FK'), c('title', 'text'), c('created_by', 'uuid', 'FK'),
+        c('sent_for_review_at', 'timestamptz'),
+        c('deleted_at', 'timestamptz', '', 'drop', DEL),
+        c('created_at', 'timestamptz'),
+      ] },
+    { name: 'notifications', group: 'jobs', col: 1, s: 'change',
+      note: `Keep, but harden: status + max_attempts + locked_at so failed rows stop being re-scanned and overlapping worker ticks can't double-send. Two partial unique indexes enforce 1 message per batch and the 5-minute comment digest.`,
+      cols: [
+        c('id', 'uuid', 'PK'), c('project_id', 'uuid', 'FK'), c('type', 'notification_type'), c('payload', 'jsonb'),
+        c('group_key', 'text', '', 'change', `Partial unique indexes: WHERE type = 'batch_ready' (once per batch, ever) and WHERE type = 'new_comment' AND status = 'pending' (one open 5-minute digest).`),
+        c('send_after', 'timestamptz'), c('sent_at', 'timestamptz'), c('attempts', 'int'),
+        c('status', 'notification_status', '', 'add', `pending → processing → sent | failed. Terminal failures are no longer re-scanned on every tick.`),
+        c('max_attempts', 'int', '', 'add', `Stop retrying after N attempts and mark the row failed.`),
+        c('locked_at', 'timestamptz', '', 'add', `Set when a worker claims the row with FOR UPDATE SKIP LOCKED; stale claims can be reclaimed.`),
+        c('last_error', 'text'), c('created_at', 'timestamptz'),
+      ] },
+
+    { name: 'videos', group: 'media', col: 2, s: 'change',
+      note: `Keep. Add a composite FK to batches and a current_version_id pointer; drop deleted_at for MVP.`,
+      cols: [
+        c('id', 'uuid', 'PK'),
+        c('batch_id', 'uuid', 'FK', 'change', `Composite FK (batch_id, project_id) → batches (id, project_id): a video can never point at another project's batch.`),
+        c('project_id', 'uuid', 'FK'),
+        c('current_version_id', 'uuid', 'FK', 'add', `Points at the latest version (validated to belong to this video), so batch lists need one join instead of a max(version_num) subquery.`),
+        c('title', 'text'),
+        c('position', 'int', '', 'keep', `Good: deterministic order. uploads/init inserts many files in one transaction, so their created_at values are identical.`),
+        c('status', 'video_status'), c('created_by', 'uuid', 'FK'), c('created_at', 'timestamptz'), c('updated_at', 'timestamptz'),
+        c('deleted_at', 'timestamptz', '', 'drop', DEL),
+      ] },
+    { name: 'reviews', group: 'review', col: 2, s: 'change',
+      note: `Keep: append-only decision history, while videos.status stays denormalized for fast lists.`,
+      cols: [
+        c('id', 'uuid', 'PK'), c('video_id', 'uuid', 'FK'),
+        c('version_id', 'uuid', 'FK', 'change', `Composite FK (version_id, video_id) → video_versions (id, video_id): a review can't pair a video with another video's version.`),
+        c('project_id', 'uuid', 'FK', 'add', PID),
+        c('reviewer_id', 'uuid', 'FK'), c('decision', 'review_decision'),
+        c('message', 'text', '', 'decide', `Not in the API contract yet. Recommended: add optional message?: string to POST /api/status, or drop the column for MVP.`),
+        c('created_at', 'timestamptz'),
+      ] },
+
+    { name: 'video_versions', group: 'media', col: 3, s: 'change',
+      note: `Keep: great metadata coverage. Add CHECK guardrails and (recommended) a denormalized project_id.`,
+      cols: [
+        c('id', 'uuid', 'PK'), c('video_id', 'uuid', 'FK UK'),
+        c('project_id', 'uuid', 'FK', 'add', PID),
+        c('version_num', 'int', 'UK', 'change', `CHECK (version_num >= 1). MVP always creates v1 at upload init.`),
+        c('state', 'version_state'),
+        c('progress_pct', 'smallint', '', 'change', `CHECK (progress_pct BETWEEN 0 AND 100).`),
+        c('file_name', 'text'), c('mime_type', 'text'),
+        c('size_bytes', 'bigint', '', 'change', `CHECK (size_bytes > 0).`),
+        c('upload_id', 'text'), c('master_key', 'text'),
+        c('proxy_key', 'text', '', 'change', `CHECK (state <> 'ready' OR proxy_key IS NOT NULL): a ready version always has a playable proxy.`),
+        c('thumb_key', 'text'), c('proxy_size_bytes', 'bigint'), c('duration_ms', 'int'), c('width', 'int'), c('height', 'int'), c('fps', 'numeric(6,3)'),
+        c('error', 'text'), c('note_to_reviewer', 'text'), c('uploaded_by', 'uuid', 'FK'), c('created_at', 'timestamptz'), c('ready_at', 'timestamptz'),
+      ] },
+    { name: 'processing_jobs', group: 'jobs', col: 3, s: 'change',
+      note: `Keep: the right place for retries, leases, and the external-provider fallback. Add an active-job guard and provider columns.`,
+      cols: [
+        c('id', 'uuid', 'PK'),
+        c('version_id', 'uuid', 'FK', 'change', `Partial unique index on (version_id, kind) WHERE state IN ('queued', 'running'): a double-clicked retry can't enqueue a second job.`),
+        c('kind', 'text', '', 'change', `Use an enum (job_kind) instead of free text.`, { t2: 'job_kind' }),
+        c('state', 'job_state'),
+        c('provider', 'text', '', 'add', `NOT NULL DEFAULT 'ffmpeg'. The external fallback provider is recorded per job.`),
+        c('external_job_id', 'text', '', 'add', `Job id at the external provider when the fallback path is used.`),
+        c('attempts', 'int'), c('max_attempts', 'int'), c('run_after', 'timestamptz'), c('locked_at', 'timestamptz'), c('locked_by', 'text'),
+        c('last_error', 'text'), c('created_at', 'timestamptz'), c('finished_at', 'timestamptz'),
+      ] },
+
+    { name: 'subtitles', group: 'media', col: 4, s: 'keep',
+      note: `Keep. original_format lets us accept .srt and serve normalized .vtt.`,
+      cols: [
+        c('id', 'uuid', 'PK'), c('version_id', 'uuid', 'FK UK'), c('project_id', 'uuid', 'FK', 'add', PID),
+        c('lang', 'text', 'UK'), c('storage_key', 'text'), c('original_format', 'text'), c('uploaded_by', 'uuid', 'FK'), c('created_at', 'timestamptz'),
+      ] },
+    { name: 'comments', group: 'review', col: 4, s: 'change',
+      note: `Keep the threading model. Defer carry-over to v2; the open/fixed/resolved model needs a contract decision.`,
+      cols: [
+        c('id', 'uuid', 'PK'), c('version_id', 'uuid', 'FK'), c('project_id', 'uuid', 'FK', 'add', PID),
+        c('author_id', 'uuid', 'FK'),
+        c('parent_id', 'uuid', 'FK', 'change', `Composite self-FK (parent_id, version_id) → comments (id, version_id) plus CHECK (parent_id <> id): replies stay on the same version.`),
+        c('body', 'text'),
+        c('timestamp_ms', 'int', '', 'change', `CHECK (timestamp_ms >= 0).`),
+        c('state', 'comment_state', '', 'decide', `Contract today: PATCH /api/comments/[id] → { resolved }. Recommended for MVP: a resolved boolean. Alternative: keep open/fixed/resolved and change the contract to { state }.`, { n2: 'resolved', t2: 'boolean' }),
+        c('fixed_by', 'uuid', 'FK', 'decide', `Only needed if we keep the three-state model.`, { hideInProposed: true }),
+        c('fixed_at', 'timestamptz', '', 'decide', `Only needed if we keep the three-state model.`, { hideInProposed: true }),
+        c('resolved_by', 'uuid', 'FK'), c('resolved_at', 'timestamptz'),
+        c('carried_from_id', 'uuid', 'FK', 'drop', `Defer to v2: carrying comments across versions is explicitly out of MVP scope.`),
+        c('created_at', 'timestamptz'), c('updated_at', 'timestamptz'),
+      ] },
+    { name: 'workers', group: 'jobs', col: 4, s: 'defer',
+      note: `Drop for MVP. processing_jobs.locked_by + locked_at already recover stale locks, and current_job_id breaks once a worker runs two jobs at once. If we want a heartbeat, keep only worker_id + last_seen_at.`,
+      cols: [
+        c('worker_id', 'text', 'PK'), c('last_seen_at', 'timestamptz'),
+        c('current_job_id', 'uuid', 'FK', 'drop', `Assumes one job per worker; breaks with concurrent ffmpeg jobs.`),
+      ] },
+  ];
+
+  // a = PK side ("exactly one"), b = FK side; card = shape drawn at the FK end
+  const RELS = [
+    { a: 'profiles.id', b: 'members.user_id', card: 'many' },
+    { a: 'profiles.id', b: 'batch_reviewers.user_id', card: 'many' },
+    { a: 'projects.id', b: 'members.project_id', card: 'many' },
+    { a: 'batches.id', b: 'batch_reviewers.batch_id', card: 'many' },
+    { a: 'projects.id', b: 'batches.project_id', card: 'many' },
+    { a: 'projects.id', b: 'notifications.project_id', card: 'many' },
+    { a: 'projects.id', b: 'videos.project_id', card: 'many' },
+    { a: 'batches.id', b: 'videos.batch_id', card: 'many' },
+    { a: 'videos.id', b: 'video_versions.video_id', card: 'oneMany' },
+    { a: 'video_versions.id', b: 'videos.current_version_id', card: 'zeroOne' },
+    { a: 'videos.id', b: 'reviews.video_id', card: 'many' },
+    { a: 'video_versions.id', b: 'reviews.version_id', card: 'many' },
+    { a: 'video_versions.id', b: 'subtitles.version_id', card: 'many' },
+    { a: 'video_versions.id', b: 'comments.version_id', card: 'many' },
+    { a: 'comments.id', b: 'comments.parent_id', card: 'many' },
+    { a: 'comments.id', b: 'comments.carried_from_id', card: 'many' },
+    { a: 'video_versions.id', b: 'processing_jobs.version_id', card: 'many' },
+    { a: 'processing_jobs.id', b: 'workers.current_job_id', card: 'zeroOne' },
+  ];
+
+  const TONES = { base: '#64748b', drop: '#dc2626', add: '#16a34a' };
+  const SHAPES = {
+    one: '<path d="M2,-6V6M6,-6V6"/>',
+    many: '<circle cx="-2" cy="0" r="3.5"/><path d="M3,0L12,-6M3,0H12M3,0L12,6"/>',
+    oneMany: '<path d="M-1,-6V6M3,0L12,-6M3,0H12M3,0L12,6"/>',
+    zeroOne: '<circle cx="0" cy="0" r="3.5"/><path d="M7,-6V6"/>',
+  };
+  const MARKERS = `<defs>${Object.entries(TONES).map(([tone, color]) => Object.entries(SHAPES).map(([shape, body]) =>
+    `<marker id="m-${shape}-${tone}" viewBox="-8 -8 22 16" refX="12" refY="0" markerWidth="22" markerHeight="16" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><g fill="#fff" stroke="${color}" stroke-width="1.5">${body}</g></marker>`
+  ).join('')).join('')}</defs>`;
+
+  const CAPTIONS = {
+    draft: 'As drawn in ER-diagram-draft.pdf: 13 tables',
+    changes: 'Draft + suggested changes. Hover anything colored for the reason',
+    proposed: 'Recommended MVP schema: 11 tables (purple = still needs a team decision)',
+  };
+  const DEFAULT_INFO = 'Hover a table header or a colored column to see why it changes; hovering a table also traces its relationships. Line ends: ‖ exactly one · ○< zero or many · |< one or many · ○| zero or one.';
+  const MARKS = { add: '+', drop: '−', change: '~', decide: '?' };
+
+  let view = 'changes';
+  let zoom = 'fit';
+  let scale = 1;
+
+  const visibleCols = (t) => t.cols.filter((col) => {
+    if (view === 'draft') return col.s !== 'add';
+    if (view === 'proposed') return col.s !== 'drop' && !col.hideInProposed;
+    return true;
+  });
+  const tableShown = (t) => !(view === 'proposed' && t.s === 'defer');
+
+  function rowHTML(t, col) {
+    const plain = view === 'draft';
+    const name = view === 'proposed' && col.n2 ? col.n2 : col.n;
+    const type = view === 'proposed' && col.t2 ? col.t2 : col.t;
+    const keys = col.k.split(' ').filter(Boolean).map((k) => `<i class="${k.toLowerCase()}">${k}</i>`).join('');
+    const mark = plain ? '' : `<b class="mk">${MARKS[col.s] ?? ''}</b>`;
+    const cls = `er-row${plain ? '' : ` s-${col.s}`}${col.note ? ' has-note' : ''}`;
+    return `<div class="${cls}" data-col="${col.n}" data-label="${esc(`${t.name}.${name}`)}" data-note="${esc(col.note)}" data-tone="${plain ? '' : col.s}"><span class="k">${keys}</span><span class="n">${mark}${esc(name)}</span><span class="t">${esc(type)}</span></div>`;
+  }
+
+  function cardHTML(t) {
+    const deferred = view !== 'draft' && t.s === 'defer';
+    const badge = deferred ? '<span class="badge">v2 · drop</span>' : '';
+    return `<div class="er-card${deferred ? ' deferred' : ''}" id="t-${t.name}" data-table="${t.name}"><header style="background:${GROUP_COLORS[t.group]}" data-label="${t.name}" data-note="${esc(t.note)}" data-tone="${view === 'draft' ? '' : t.s}"><span>${t.name}</span>${badge}</header>${visibleCols(t).map((col) => rowHTML(t, col)).join('')}</div>`;
+  }
+
+  function findCol(ref) {
+    const [tn, cn] = ref.split('.');
+    const t = TABLES.find((x) => x.name === tn);
+    return { t, col: t.cols.find((x) => x.n === cn) };
+  }
+
+  function relTone(r) {
+    if (view === 'draft') return 'base';
+    const ends = [findCol(r.a), findCol(r.b)];
+    if (ends.some(({ t, col }) => t.s === 'defer' || col.s === 'drop')) return 'drop';
+    if (ends.some(({ col }) => col.s === 'add')) return 'add';
+    return 'base';
+  }
+
+  function drawLines() {
+    const inner = $('#er-inner');
+    const svg = $('#er-svg');
+    const w = inner.offsetWidth;
+    const h = inner.offsetHeight;
+    svg.setAttribute('width', w);
+    svg.setAttribute('height', h);
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    const base = inner.getBoundingClientRect();
+    const px = (x) => Math.round(((x - base.left) / scale) * 10) / 10;
+    const py = (y) => Math.round(((y - base.top) / scale) * 10) / 10;
+    const loops = new Map();
+    let paths = '';
+    for (const r of RELS) {
+      const [ta, ca] = r.a.split('.');
+      const [tb, cb] = r.b.split('.');
+      const ea = document.querySelector(`#t-${ta} [data-col="${ca}"]`);
+      const eb = document.querySelector(`#t-${tb} [data-col="${cb}"]`);
+      if (!ea || !eb) continue;
+      const A = ea.getBoundingClientRect();
+      const B = eb.getBoundingClientRect();
+      const CA = ea.parentElement.getBoundingClientRect();
+      const CB = eb.parentElement.getBoundingClientRect();
+      const y1 = py(A.top + A.height / 2);
+      const y2 = py(B.top + B.height / 2);
+      let d;
+      if (Math.abs(CA.left - CB.left) < 2) {
+        const k = loops.get(CA.left) ?? 0;
+        loops.set(CA.left, k + 1);
+        const x1 = px(CA.right), x2 = px(CB.right), bulge = 24 + k * 8;
+        d = `M${x1},${y1} C${x1 + bulge},${y1} ${x2 + bulge},${y2} ${x2},${y2}`;
+      } else if (CA.left < CB.left) {
+        const x1 = px(CA.right), x2 = px(CB.left), dx = Math.max(20, (x2 - x1) / 2);
+        d = `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`;
+      } else {
+        const x1 = px(CA.left), x2 = px(CB.right), dx = Math.max(20, (x1 - x2) / 2);
+        d = `M${x1},${y1} C${x1 - dx},${y1} ${x2 + dx},${y2} ${x2},${y2}`;
+      }
+      const tone = relTone(r);
+      paths += `<path class="rel ${tone}" data-a="${ta}" data-b="${tb}" d="${d}" marker-start="url(#m-one-${tone})" marker-end="url(#m-${r.card}-${tone})"/>`;
+    }
+    svg.innerHTML = MARKERS + paths;
+  }
+
+  function fit() {
+    const stage = $('#er-stage');
+    if (!stage.clientWidth) return;
+    const inner = $('#er-inner');
+    const w = inner.offsetWidth;
+    const h = inner.offsetHeight;
+    scale = zoom === 'fit' ? Math.min((stage.clientWidth - 12) / w, (stage.clientHeight - 12) / h, 1.3) : 1;
+    inner.style.transform = `scale(${scale})`;
+    const sizer = $('#er-sizer');
+    sizer.style.width = `${Math.floor(w * scale)}px`;
+    sizer.style.height = `${Math.floor(h * scale)}px`;
+    drawLines();
+  }
+
+  function renderDiagram() {
+    const cols = [[], [], [], [], []];
+    for (const t of TABLES) if (tableShown(t)) cols[t.col].push(cardHTML(t));
+    $('#er-cols').innerHTML = cols.map((cards) => `<div class="er-col">${cards.join('')}</div>`).join('');
+    $('#er-caption').textContent = CAPTIONS[view];
+    $('#legend-status').style.visibility = view === 'draft' ? 'hidden' : 'visible';
+    $$('#view-seg button').forEach((b) => b.classList.toggle('on', b.dataset.view === view));
+    fit();
+  }
+
+  function showInfo(label, note, tone) {
+    const info = $('#er-info');
+    info.replaceChildren();
+    if (label) {
+      const b = document.createElement('b');
+      b.textContent = label;
+      info.append(b);
+    }
+    const span = document.createElement('span');
+    span.textContent = note;
+    info.append(span);
+    info.dataset.tone = tone || '';
+  }
+
+  const inner = $('#er-inner');
+  inner.addEventListener('mouseover', (e) => {
+    const card = e.target.closest('.er-card');
+    const name = card ? card.dataset.table : '';
+    const svg = $('#er-svg');
+    svg.classList.toggle('dim', Boolean(name));
+    for (const p of svg.querySelectorAll('.rel')) p.classList.toggle('hl', Boolean(name) && (p.dataset.a === name || p.dataset.b === name));
+    const src = e.target.closest('[data-note]');
+    if (src && src.dataset.note) showInfo(src.dataset.label, src.dataset.note, src.dataset.tone);
+  });
+  inner.addEventListener('mouseleave', () => {
+    const svg = $('#er-svg');
+    svg.classList.remove('dim');
+    for (const p of svg.querySelectorAll('.hl')) p.classList.remove('hl');
+  });
+  $('#view-seg').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    view = b.dataset.view;
+    renderDiagram();
+  });
+  $('#zoom-seg').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    zoom = b.dataset.zoom;
+    $$('#zoom-seg button').forEach((x) => x.classList.toggle('on', x === b));
+    fit();
+  });
+
+  /* ================= Decisions ================= */
+  const DECISIONS = [
+    { id: 'batch_reviewers', short: 'batch_reviewers', fe: true, q: 'Per-batch reviewer assignment (batch_reviewers)',
+      options: [
+        { id: 'defer', rec: true, label: 'Defer to v2: reviewers see every batch in projects they belong to' },
+        { id: 'keep', label: 'Keep for MVP, and add an API route + UI to assign reviewers per batch' },
+      ] },
+    { id: 'soft_delete', short: 'Soft delete (deleted_at)', fe: true, q: 'Soft delete on batches and videos (deleted_at)',
+      options: [
+        { id: 'drop', rec: true, label: 'Drop for MVP: no delete endpoints or cleanup jobs yet' },
+        { id: 'keep', label: 'Keep: every RLS policy and query filters deleted_at IS NULL, parents included' },
+      ] },
+    { id: 'comment_state', short: 'Comment resolution', fe: true, q: 'Comment resolution model',
+      options: [
+        { id: 'boolean', rec: true, label: 'resolved boolean: matches PATCH /api/comments/[id] { resolved }' },
+        { id: 'three_state', label: 'open / fixed / resolved: change the contract to { state } and define who sets each' },
+      ] },
+    { id: 'review_message', short: 'reviews.message', fe: true, q: 'Message with approve / request revisions',
+      options: [
+        { id: 'add', rec: true, label: 'Keep reviews.message and add optional message to POST /api/status' },
+        { id: 'drop', label: 'Drop reviews.message for MVP' },
+      ] },
+    { id: 'workers', short: 'workers table', fe: false, q: 'workers table',
+      options: [
+        { id: 'drop', rec: true, label: 'Drop: processing_jobs.locked_by + locked_at handle stale locks' },
+        { id: 'heartbeat', label: 'Heartbeat only: worker_id + last_seen_at, no current_job_id' },
+      ] },
+    { id: 'project_id', short: 'project_id on child tables', fe: false, q: 'project_id on video_versions, subtitles, comments, reviews',
+      options: [
+        { id: 'denormalize', rec: true, label: 'Denormalize with composite FKs: one-hop RLS checks' },
+        { id: 'normalized', label: 'Stay normalized: index FKs, RLS through SECURITY DEFINER helpers' },
+      ] },
+  ];
+  const KEY = 'relay-schema-decisions-v1';
+  let picks = {};
+  try { picks = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { picks = {}; }
+  const savePicks = () => { try { localStorage.setItem(KEY, JSON.stringify(picks)); } catch { /* storage unavailable */ } };
+
+  function renderDecisions() {
+    $('#decisions').innerHTML = DECISIONS.map((d, i) => `
+      <div class="card">
+        <div class="dq"><span class="num">${i + 1}</span><h3>${esc(d.q)}</h3>${d.fe ? '<span class="tag blue">Frontend impact</span>' : '<span class="tag gray">Backend only</span>'}</div>
+        ${d.options.map((o) => `<button class="opt${picks[d.id] === o.id ? ' on' : ''}" data-d="${d.id}" data-o="${o.id}"><span class="radio"></span><span>${esc(o.label)}${o.rec ? '<em>Recommended</em>' : ''}</span></button>`).join('')}
+      </div>`).join('');
+    const n = DECISIONS.filter((d) => picks[d.id]).length;
+    $('#dec-count').textContent = `${n} of ${DECISIONS.length} decided`;
+  }
+
+  function flash(msg) {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(flash.timer);
+    flash.timer = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+  $('#decisions').addEventListener('click', (e) => {
+    const b = e.target.closest('.opt');
+    if (!b) return;
+    picks[b.dataset.d] = b.dataset.o;
+    savePicks();
+    renderDecisions();
+  });
+  $('#use-rec').onclick = () => {
+    for (const d of DECISIONS) picks[d.id] = d.options.find((o) => o.rec).id;
+    savePicks();
+    renderDecisions();
+  };
+  $('#reset-dec').onclick = () => {
+    picks = {};
+    savePicks();
+    renderDecisions();
+    $('#copy-out').hidden = true;
+  };
+  $('#copy-dec').onclick = async () => {
+    const lines = DECISIONS.map((d, i) => {
+      const o = d.options.find((x) => x.id === picks[d.id]);
+      return `${i + 1}. ${d.short}: ${o ? o.label : 'UNDECIDED'}`;
+    });
+    const text = `Relay schema decisions (${new Date().toLocaleDateString()})\n${lines.join('\n')}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      flash('Copied to clipboard');
+    } catch {
+      const out = $('#copy-out');
+      out.hidden = false;
+      out.value = text;
+      out.select();
+      flash('Copy the text below');
+    }
+  };
+
+  /* ================= Deck ================= */
+  const slides = $$('.slide');
+  let current = 0;
+  $('#dots').innerHTML = slides.map((s, i) => `<button title="${i + 1}. ${esc(s.dataset.title)}" data-i="${i}"></button>`).join('');
+
+  function go(i) {
+    current = Math.max(0, Math.min(slides.length - 1, i));
+    slides.forEach((s, j) => s.classList.toggle('active', j === current));
+    $$('#dots button').forEach((b, j) => b.classList.toggle('on', j === current));
+    $('#counter').textContent = `${current + 1} / ${slides.length}`;
+    $('#progress').style.width = `${((current + 1) / slides.length) * 100}%`;
+    if (location.hash !== `#${current + 1}`) history.replaceState(null, '', `#${current + 1}`);
+    if (slides[current].id === 'er') requestAnimationFrame(fit);
+  }
+
+  function toggleFullscreen() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+  }
+
+  $('#dots').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b) go(Number(b.dataset.i));
+  });
+  $('#prev').onclick = () => go(current - 1);
+  $('#next').onclick = () => go(current + 1);
+  $('#fs').onclick = toggleFullscreen;
+  document.addEventListener('click', (e) => {
+    const g = e.target.closest('[data-go]');
+    if (g) go(Number(g.dataset.go) - 1);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('textarea, input')) return;
+    const k = e.key;
+    if (k === 'ArrowRight' || k === 'PageDown' || k === ' ') { e.preventDefault(); go(current + 1); }
+    else if (k === 'ArrowLeft' || k === 'PageUp') { e.preventDefault(); go(current - 1); }
+    else if (k === 'Home') go(0);
+    else if (k === 'End') go(slides.length - 1);
+    else if (k === 'f' || k === 'F') toggleFullscreen();
+    else if (slides[current].id === 'er' && ['1', '2', '3'].includes(k)) {
+      view = ['draft', 'changes', 'proposed'][Number(k) - 1];
+      renderDiagram();
+    }
+  });
+  window.addEventListener('resize', () => { if (slides[current].id === 'er') fit(); });
+  window.addEventListener('hashchange', () => go((parseInt(location.hash.slice(1), 10) || 1) - 1));
+
+  showInfo('', DEFAULT_INFO, '');
+  renderDiagram();
+  renderDecisions();
+  go((parseInt(location.hash.slice(1), 10) || 1) - 1);
+})();
+</script>
+</body>
+</html>

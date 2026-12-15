@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+.next/
+out/
+*.tsbuildinfo
+
+# Environment files
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Supabase local artifacts
+supabase/.temp/
+supabase/.branches/
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+*.log
+
+# Local drafts — not part of the repo
+ER-diagram-draft.pdf
+*-draft.pdf
+tmp/
+coverage/
