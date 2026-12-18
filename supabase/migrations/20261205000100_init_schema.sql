@@ -316,7 +316,7 @@ CREATE TABLE public.comment_status_changes (
   comment_id uuid NOT NULL REFERENCES public.comments (id) ON DELETE CASCADE,
   status public.comment_status NOT NULL,
   changed_by uuid NOT NULL REFERENCES public.users (id) ON DELETE RESTRICT,
-  changed_at timestamptz NOT NULL DEFAULT now()
+  changed_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 
 CREATE INDEX idx_comment_status_latest

@@ -1,0 +1,196 @@
+name: Dev Telegram Alerts
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    types: [opened, reopened, closed]
+
+permissions: {}
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send Telegram update
+        env:
+          DEV_TELEGRAM_BOT_TOKEN: ${{ secrets.DEV_TELEGRAM_BOT_TOKEN }}
+          DEV_TELEGRAM_CHAT_ID: ${{ secrets.DEV_TELEGRAM_CHAT_ID }}
+          DEV_TELEGRAM_THREAD_ID: ${{ secrets.DEV_TELEGRAM_THREAD_ID }}
+          ALERT_TIMEZONE: Asia/Phnom_Penh
+          ALERT_TZ_LABEL: UTC+7
+        run: |
+          node --input-type=module <<'SCRIPT'
+          import { readFileSync } from 'node:fs';
+
+          const token = (process.env.DEV_TELEGRAM_BOT_TOKEN || '').trim();
+          const chatId = (process.env.DEV_TELEGRAM_CHAT_ID || '').trim();
+          const threadRaw = (process.env.DEV_TELEGRAM_THREAD_ID || '').trim();
+          const eventName = process.env.GITHUB_EVENT_NAME || '';
+          const eventPath = process.env.GITHUB_EVENT_PATH || '';
+          const timeZone = process.env.ALERT_TIMEZONE || 'Asia/Phnom_Penh';
+          const tzLabel = process.env.ALERT_TZ_LABEL || 'UTC+7';
+
+          if (!token || !chatId) {
+            console.log('::warning::DEV_TELEGRAM_BOT_TOKEN or DEV_TELEGRAM_CHAT_ID is missing. Skipping Telegram alert.');
+            process.exit(0);
+          }
+
+          const event = JSON.parse(readFileSync(eventPath, 'utf8'));
+
+          const escapeHtml = (value) =>
+            String(value ?? '')
+              .replaceAll('&', '&amp;')
+              .replaceAll('<', '&lt;')
+              .replaceAll('>', '&gt;')
+              .replaceAll('"', '&quot;');
+
+          const truncate = (value, max) => {
+            const text = String(value ?? '').trim();
+            return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+          };
+
+          const formatTime = (input) => {
+            const normalized = typeof input === 'number' && input < 1e12 ? input * 1000 : input;
+            const date = normalized ? new Date(normalized) : new Date();
+            const safeDate = Number.isNaN(date.getTime()) ? new Date() : date;
+            const formatted = new Intl.DateTimeFormat('en-GB', {
+              timeZone,
+              day: '2-digit',
+              month: 'short',
+              year: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+              hour12: false,
+            }).format(safeDate);
+            return `${formatted} (${tzLabel})`;
+          };
+
+          const repoName = event.repository?.name || process.env.GITHUB_REPOSITORY || 'repo';
+          const repoUrl = event.repository?.html_url || '';
+
+          let text = '';
+          let button = null;
+
+          if (eventName === 'push') {
+            const branch = String(event.ref || '').replace(/^refs\/(heads|tags)\//, '');
+            const pusher = event.pusher?.name || event.sender?.login || 'unknown';
+            const commits = Array.isArray(event.commits) ? event.commits : [];
+            const timestamp = formatTime(event.head_commit?.timestamp || event.repository?.pushed_at);
+
+            const added = new Set();
+            const modified = new Set();
+            const removed = new Set();
+            for (const c of commits) {
+              for (const f of c.added || []) added.add(f);
+              for (const f of c.modified || []) modified.add(f);
+              for (const f of c.removed || []) removed.add(f);
+            }
+
+            if (event.deleted) {
+              text = [
+                `🗑 <b>${escapeHtml(repoName)}</b> · <code>${escapeHtml(branch)}</code>`,
+                '',
+                `<b>Branch deleted</b>`,
+                `👤 <b>By:</b> ${escapeHtml(pusher)}`,
+                `🕒 <b>Time:</b> ${escapeHtml(timestamp)}`,
+              ].join('\n');
+            } else {
+              const badge = event.forced ? '⚠️ <b>Force Push</b> · ' : '📦 ';
+              const header = `${badge}<b>${escapeHtml(repoName)}</b> · <code>${escapeHtml(branch)}</code>`;
+
+              const fileParts = [];
+              if (added.size) fileParts.push(`+${added.size} added`);
+              if (modified.size) fileParts.push(`~${modified.size} edited`);
+              if (removed.size) fileParts.push(`-${removed.size} removed`);
+              const fileSummary = fileParts.length ? ` (${fileParts.join(' · ')})` : '';
+              const commitLabel = commits.length === 1 ? '1 commit' : `${commits.length} commits`;
+
+              const maxCommits = 6;
+              const commitLines = commits.slice(0, maxCommits).map((c) => {
+                const sha = escapeHtml(String(c.id || '').slice(0, 7));
+                const subject = escapeHtml(truncate(String(c.message || '').split('\n')[0], 90));
+                const link = c.url ? `<a href="${escapeHtml(c.url)}"><code>${sha}</code></a>` : `<code>${sha}</code>`;
+                return `• ${link} ${subject}`;
+              });
+
+              if (commits.length > maxCommits) {
+                commitLines.push(`<i>…and ${commits.length - maxCommits} more commits</i>`);
+              } else if (commits.length === 0 && event.created) {
+                commitLines.push(`• Created new branch <code>${escapeHtml(branch)}</code>`);
+              }
+
+              text = [
+                header,
+                '',
+                `👤 <b>Who:</b> ${escapeHtml(pusher)}`,
+                `🕒 <b>Time:</b> ${escapeHtml(timestamp)}`,
+                `📝 <b>What:</b> ${commitLabel}${fileSummary}`,
+                '',
+                ...commitLines,
+              ].join('\n');
+
+              if (event.compare) {
+                button = { text: 'View Changes on GitHub ↗', url: event.compare };
+              } else if (repoUrl) {
+                button = { text: 'Open Repo on GitHub ↗', url: repoUrl };
+              }
+            }
+          } else if (eventName === 'pull_request') {
+            const pr = event.pull_request || {};
+            const action = event.action;
+            const merged = Boolean(pr.merged);
+            const statusLabel =
+              action === 'closed' ? (merged ? '✅ PR Merged' : '❌ PR Closed') : action === 'reopened' ? '🔄 PR Reopened' : '🔀 PR Opened';
+            const actor = event.sender?.login || pr.user?.login || 'unknown';
+            const timestamp = formatTime(pr.merged_at || pr.updated_at || pr.created_at);
+
+            text = [
+              `${statusLabel} · <b>${escapeHtml(repoName)}</b> #${escapeHtml(pr.number)}`,
+              '',
+              `<b>${escapeHtml(truncate(pr.title, 140))}</b>`,
+              `👤 <b>By:</b> ${escapeHtml(actor)}`,
+              `🌿 <b>Branch:</b> <code>${escapeHtml(pr.head?.ref)}</code> → <code>${escapeHtml(pr.base?.ref)}</code>`,
+              `🕒 <b>Time:</b> ${escapeHtml(timestamp)}`,
+            ].join('\n');
+
+            if (pr.html_url) {
+              button = { text: `Open PR #${pr.number} ↗`, url: pr.html_url };
+            }
+          } else {
+            process.exit(0);
+          }
+
+          if (text.length > 4000) {
+            text = `${text.slice(0, 3990)}\n<i>…truncated</i>`;
+          }
+
+          const payload = {
+            chat_id: chatId,
+            text,
+            parse_mode: 'HTML',
+            link_preview_options: { is_disabled: true },
+          };
+
+          if (/^-?\d+$/.test(threadRaw)) {
+            payload.message_thread_id = Number(threadRaw);
+          }
+
+          if (button) {
+            payload.reply_markup = { inline_keyboard: [[button]] };
+          }
+
+          const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+
+          if (!response.ok) {
+            const detail = (await response.text()).replaceAll(token, '[redacted]');
+            console.error(`Telegram API error (${response.status}): ${detail}`);
+            process.exit(1);
+          }
+
+          console.log('Telegram dev alert sent.');
+          SCRIPT
