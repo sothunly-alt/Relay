@@ -19,5 +19,13 @@ export const POST = withApi(async (request) => {
     p_emails: body.emails,
   });
   if (error) throwDbError(error);
+
+  // The project is already saved, so a failed email is logged, not thrown. email_exists: the account is real and create_project handled it.
+  await Promise.all(
+    body.emails.map(async (email) => {
+      const { error: mailError } = await admin.auth.admin.inviteUserByEmail(email);
+      if (mailError && mailError.code !== 'email_exists') console.error(mailError);
+    }),
+  );
   return json({ projectId: data.projectId, inviteToken: data.inviteToken }, 201);
 });

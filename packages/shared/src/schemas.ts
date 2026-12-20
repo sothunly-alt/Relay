@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { INVITE_ROLES, PROJECT_COLORS, REVIEW_DECISIONS } from './enums.js';
+import { INVITE_ROLES, NOTIFICATION_TYPES, PROJECT_COLORS, REVIEW_DECISIONS } from './enums.js';
 import { MAX_FILES_PER_INIT, MAX_UPLOAD_BYTES } from './uploads.js';
 
 export const uuidSchema = z.string().uuid();
@@ -67,4 +67,23 @@ export const createProjectSchema = z.object({
 
 export const acceptInviteSchema = z.object({
   token: z.string().regex(/^[0-9a-f]{24}$/),
+});
+
+export const createInviteSchema = z.object({
+  email: z.string().trim().toLowerCase().pipe(z.email()),
+  role: z.enum(INVITE_ROLES),
+});
+
+// Stored without the leading @; empty clears it.
+export const updateMemberSchema = z.object({
+  telegramUsername: z
+    .string()
+    .trim()
+    .transform((s) => s.replace(/^@/, ''))
+    .pipe(z.string().regex(/^(?:[A-Za-z0-9_]{5,32})?$/, 'Telegram usernames are 5–32 letters, digits or _')),
+});
+
+export const updateNotificationSchema = z.object({
+  type: z.enum(NOTIFICATION_TYPES),
+  enabled: z.boolean(),
 });
