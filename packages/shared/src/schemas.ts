@@ -25,6 +25,12 @@ export const initUploadsSchema = z.object({
   files: z.array(uploadFileSchema).min(1).max(MAX_FILES_PER_INIT),
 });
 
+// A new version of an existing video; the note is shown to reviewers on that version.
+export const newVersionSchema = z.object({
+  file: uploadFileSchema,
+  note: z.string().trim().min(1).max(2000).nullable().optional(),
+});
+
 export const completedPartSchema = z.object({
   partNumber: z.number().int().positive().max(10_000),
   etag: z.string().trim().min(1).max(200),
