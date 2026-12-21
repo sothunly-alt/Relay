@@ -10,12 +10,19 @@ import {
   subtitleStorageKey,
   thumbStorageKey,
   toWebVtt,
+  completeUploadSchema,
   uploadPartCount,
 } from '@relay/shared';
 
 assert.equal(uploadPartCount(1), 1);
 assert.equal(uploadPartCount(UPLOAD_PART_SIZE_BYTES), 1);
 assert.equal(uploadPartCount(UPLOAD_PART_SIZE_BYTES + 1), 2);
+const r2UploadId = 'A'.repeat(343);
+assert.equal(completeUploadSchema.safeParse({
+  versionId: 'f0ca7fed-c8ec-4355-83ce-69f7a1007acc',
+  uploadId: r2UploadId,
+  parts: [{ partNumber: 1, etag: '"c75e589af87776d831a9dbfcfc5c2934"' }],
+}).success, true);
 assert.equal(MAX_UPLOAD_BYTES > UPLOAD_PART_SIZE_BYTES, true);
 assert.equal(isVideoMimeType('video/mp4'), true);
 assert.equal(isVideoMimeType('text/plain'), false);
