@@ -27,7 +27,7 @@ export const completedPartSchema = z.object({
 
 export const completeUploadSchema = z.object({
   versionId: uuidSchema,
-  uploadId: z.string().trim().min(1).max(200),
+  uploadId: z.string().trim().min(1).max(1024),
   parts: z.array(completedPartSchema).min(1).max(10_000),
 });
 

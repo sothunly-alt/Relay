@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { INVITE_ROLES, createInviteSchema, uuidSchema } from '@relay/shared';
 import { requireMember, requireUser } from '../../../../../lib/server/auth';
-import { json, throwDbError, withApi } from '../../../../../lib/server/http';
+import { ApiError, json, throwDbError, withApi } from '../../../../../lib/server/http';
 import { createAdminClient } from '../../../../../lib/server/supabase';
 
 export const runtime = 'nodejs';
@@ -80,10 +80,21 @@ export const POST = withApi(async (request, context) => {
     );
   if (error) throwDbError(error);
 
-  // Accepting the email confirms the account, which fires handle_email_confirmed. An unconfirmed account already got a signup email.
+  // The invite row is already saved. A mail failure must not be reported as a database error.
+  // An unconfirmed account joins through handle_email_confirmed when the address is confirmed.
   if (!existing) {
     const { error: mailError } = await admin.auth.admin.inviteUserByEmail(body.email);
-    if (mailError) throwDbError(mailError);
+    if (mailError) throw new ApiError(502, 'INTERNAL_ERROR', inviteMailMessage(mailError.code));
   }
   return json({ joined: false }, 201);
 });
+
+function inviteMailMessage(code: string | undefined): string {
+  if (code === 'email_address_not_authorized') {
+    return 'The invite is saved, but Supabase did not send the email. The built-in sender only mails addresses on the Supabase team.';
+  }
+  if (code === 'over_email_send_rate_limit') {
+    return 'The invite is saved, but Supabase blocked the email. The built-in sender allows 2 emails per hour.';
+  }
+  return 'The invite is saved, but the email was not sent.';
+}
