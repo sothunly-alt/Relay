@@ -136,7 +136,7 @@ async function transcodeWithFallback(input: {
       return { provider: provider.name, result };
     } catch (error) {
       lastError = error;
-      console.error(`provider ${provider.name} failed`);
+      console.error(`provider ${provider.name} failed:`, error instanceof Error ? error.message : error);
     }
   }
   throw lastError instanceof Error ? lastError : new Error('No transcode provider succeeded');
