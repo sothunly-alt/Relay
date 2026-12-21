@@ -1,0 +1,5 @@
+-- The API upserts with onConflict 'project_id,email', which cannot target a partial index (42P10).
+-- NULL emails (link invites) stay distinct in a plain unique index, so the rule is unchanged.
+DROP INDEX public.project_invites_project_email_unique;
+ALTER TABLE public.project_invites
+  ADD CONSTRAINT project_invites_project_email_unique UNIQUE (project_id, email);

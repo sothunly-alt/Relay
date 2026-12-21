@@ -1,6 +1,11 @@
-import { z } from 'zod';
-import { INVITE_ROLES, NOTIFICATION_TYPES, PROJECT_COLORS, REVIEW_DECISIONS } from './enums.js';
-import { MAX_FILES_PER_INIT, MAX_UPLOAD_BYTES } from './uploads.js';
+import { z } from "zod";
+import {
+  INVITE_ROLES,
+  NOTIFICATION_TYPES,
+  PROJECT_COLORS,
+  REVIEW_DECISIONS,
+} from "./enums.js";
+import { MAX_FILES_PER_INIT, MAX_UPLOAD_BYTES } from "./uploads.js";
 
 export const uuidSchema = z.string().uuid();
 
@@ -55,14 +60,20 @@ export const updateVideoStatusSchema = z.object({
 
 export const subtitleFieldsSchema = z.object({
   versionId: uuidSchema,
-  lang: z.string().trim().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/),
+  lang: z
+    .string()
+    .trim()
+    .regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/),
 });
 
 export const createProjectSchema = z.object({
   name: z.string().trim().min(1).max(80),
   color: z.enum(PROJECT_COLORS),
   inviteRole: z.enum(INVITE_ROLES),
-  emails: z.array(z.string().trim().toLowerCase().pipe(z.email())).max(50).default([]),
+  emails: z
+    .array(z.string().trim().toLowerCase().pipe(z.email()))
+    .max(50)
+    .default([]),
 });
 
 export const acceptInviteSchema = z.object({
@@ -79,8 +90,15 @@ export const updateMemberSchema = z.object({
   telegramUsername: z
     .string()
     .trim()
-    .transform((s) => s.replace(/^@/, ''))
-    .pipe(z.string().regex(/^(?:[A-Za-z0-9_]{5,32})?$/, 'Telegram usernames are 5–32 letters, digits or _')),
+    .transform((s) => s.replace(/^@/, ""))
+    .pipe(
+      z
+        .string()
+        .regex(
+          /^(?:[A-Za-z0-9_]{5,32})?$/,
+          "Telegram usernames are 5–32 letters, digits or _",
+        ),
+    ),
 });
 
 export const updateNotificationSchema = z.object({
