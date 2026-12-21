@@ -33,5 +33,5 @@ export type JobState = (typeof JOB_STATES)[number];
 export const PROJECT_COLORS = ['#2F6FEB', '#C5F23A', '#F59E5B', '#7C5CE0', '#15171C'] as const;
 export type ProjectColor = (typeof PROJECT_COLORS)[number];
 
-export const INVITE_ROLES = ['reviewer', 'editor'] as const;
+export const INVITE_ROLES = ['reviewer', 'editor', 'admin'] as const;
 export type InviteRole = (typeof INVITE_ROLES)[number];

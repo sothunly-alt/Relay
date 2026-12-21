@@ -41,7 +41,7 @@ export const GET = withApi(async (_request, context) => {
 
   const link = (role: string) => invites.find((i) => i.token && i.roles?.name === role)?.token ?? null;
   return json({
-    links: { reviewer: link('reviewer'), editor: link('editor') },
+    links: { reviewer: link('reviewer'), editor: link('editor'), admin: link('admin') },
     pending: invites
       .filter((i) => i.email)
       .map((i) => ({ id: i.id, email: i.email, role: i.roles?.name, createdAt: i.created_at })),

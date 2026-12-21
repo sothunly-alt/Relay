@@ -27,6 +27,7 @@ export interface Database {
           full_name: string | null;
           email: string | null;
           telegram_username: string | null;
+          telegram_user_id: number | null;
           created_at: string;
         };
         Insert: {
@@ -34,6 +35,7 @@ export interface Database {
           full_name?: string | null;
           email?: string | null;
           telegram_username?: string | null;
+          telegram_user_id?: number | null;
           created_at?: string;
         };
         Update: {
@@ -41,6 +43,43 @@ export interface Database {
           full_name?: string | null;
           email?: string | null;
           telegram_username?: string | null;
+          telegram_user_id?: number | null;
+          created_at?: string;
+        };
+        Relationships: Relationship[];
+      };
+      signup_requests: {
+        Row: {
+          id: string;
+          code: string;
+          email: string;
+          full_name: string;
+          password: string;
+          telegram_username: string;
+          telegram_user_id: number | null;
+          expires_at: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          code: string;
+          email: string;
+          full_name: string;
+          password: string;
+          telegram_username: string;
+          telegram_user_id?: number | null;
+          expires_at?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          code?: string;
+          email?: string;
+          full_name?: string;
+          password?: string;
+          telegram_username?: string;
+          telegram_user_id?: number | null;
+          expires_at?: string;
           created_at?: string;
         };
         Relationships: Relationship[];
