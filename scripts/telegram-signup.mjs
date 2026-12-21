@@ -42,11 +42,12 @@ async function confirm(request, telegramUserId) {
 }
 
 async function handleMessage(message) {
-  const text = String(message.text ?? '');
-  const match = text.match(/^\/start(?:@\w+)?(?:\s+su_([0-9a-f]{16}))?$/i);
-  if (!match) return;
-  const code = match[1];
+  const text = String(message.text ?? '').trim();
+  if (!text.startsWith('/start')) return;
+  const codeMatch = text.match(/su_([0-9a-f]{16})/i);
+  const code = codeMatch?.[1];
   const from = message.from ?? {};
+  console.log(`start from=@${from.username ?? 'none'} has_code=${Boolean(code)}`);
   if (!code) {
     await telegram('sendMessage', {
       chat_id: message.chat.id,
@@ -92,7 +93,9 @@ async function handleCallback(callback) {
     await telegram('answerCallbackQuery', { callback_query_id: callback.id, text: 'This confirmation is not for this Telegram account.' });
     return;
   }
+  console.log(`confirm from=@${from.username ?? 'none'} email=${request.email}`);
   const failure = await confirm(request, from.id);
+  if (failure) console.log(`confirm_failed=${failure}`);
   await telegram('answerCallbackQuery', { callback_query_id: callback.id, text: failure ? 'Could not confirm.' : 'Confirmed.' });
   await telegram('sendMessage', {
     chat_id: callback.message.chat.id,
