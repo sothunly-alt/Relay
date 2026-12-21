@@ -2,9 +2,11 @@ import type { z } from 'zod';
 import type { CommentStatus } from './enums.js';
 import type { CommentReplyRow, CommentRow, SubtitleRow, VideoRow } from './database.types.js';
 import {
+  acceptInviteSchema,
   completeUploadSchema,
   createBatchSchema,
   createCommentSchema,
+  createProjectSchema,
   initUploadsSchema,
   retryUploadSchema,
   updateCommentSchema,
@@ -21,6 +23,8 @@ export const API_ROUTES = {
   commentById: (id: string) => `/api/comments/${id}`,
   status: '/api/status',
   subtitles: '/api/subtitles',
+  projects: '/api/projects',
+  invitesAccept: '/api/invites/accept',
 } as const;
 
 export type ApiErrorCode =
@@ -93,6 +97,17 @@ export interface RetryUploadResponse {
   state: 'processing';
 }
 
+export type CreateProjectRequest = z.input<typeof createProjectSchema>;
+export interface CreateProjectResponse {
+  projectId: string;
+  inviteToken: string;
+}
+
+export type AcceptInviteRequest = z.infer<typeof acceptInviteSchema>;
+export interface AcceptInviteResponse {
+  projectId: string;
+}
+
 export interface RelayApiContract {
   'POST /api/batches': { request: CreateBatchRequest; response: CreateBatchResponse };
   'POST /api/uploads/init': { request: InitUploadsRequest; response: InitUploadsResponse };
@@ -103,4 +118,6 @@ export interface RelayApiContract {
   'POST /api/status': { request: UpdateVideoStatusRequest; response: UpdateVideoStatusResponse };
   'POST /api/subtitles': { request: CreateSubtitleRequest; response: CreateSubtitleResponse };
   'POST /api/uploads/retry': { request: RetryUploadRequest; response: RetryUploadResponse };
+  'POST /api/projects': { request: CreateProjectRequest; response: CreateProjectResponse };
+  'POST /api/invites/accept': { request: AcceptInviteRequest; response: AcceptInviteResponse };
 }

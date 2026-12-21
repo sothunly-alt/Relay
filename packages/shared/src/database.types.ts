@@ -58,9 +58,42 @@ export interface Database {
         Relationships: Relationship[];
       };
       projects: {
-        Row: { id: string; name: string; created_by: string | null; created_at: string };
-        Insert: { id?: string; name: string; created_by?: string | null; created_at?: string };
-        Update: { id?: string; name?: string; created_by?: string | null; created_at?: string };
+        Row: { id: string; name: string; color: string; created_by: string | null; created_at: string };
+        Insert: { id?: string; name: string; color?: string; created_by?: string | null; created_at?: string };
+        Update: { id?: string; name?: string; color?: string; created_by?: string | null; created_at?: string };
+        Relationships: Relationship[];
+      };
+      project_invites: {
+        Row: {
+          id: string;
+          project_id: string;
+          role_id: string;
+          token: string | null;
+          email: string | null;
+          created_by: string | null;
+          expires_at: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          project_id: string;
+          role_id: string;
+          token?: string | null;
+          email?: string | null;
+          created_by?: string | null;
+          expires_at?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          project_id?: string;
+          role_id?: string;
+          token?: string | null;
+          email?: string | null;
+          created_by?: string | null;
+          expires_at?: string;
+          created_at?: string;
+        };
         Relationships: Relationship[];
       };
       project_telegram_settings: {
@@ -524,6 +557,20 @@ export interface Database {
         Args: { p_limit: number };
         Returns: Database['public']['Tables']['notification_deliveries']['Row'][];
       };
+      create_project: {
+        Args: {
+          p_user_id: string;
+          p_name: string;
+          p_color: string;
+          p_invite_role: string;
+          p_emails: string[];
+        };
+        Returns: { projectId: string; inviteToken: string };
+      };
+      accept_invite: {
+        Args: { p_token: string; p_user_id: string };
+        Returns: string;
+      };
     };
     Enums: {
       video_status: VideoStatus;
@@ -547,6 +594,7 @@ export type UserRow = Tables<'users'>;
 export type RoleRow = Tables<'roles'>;
 export type UserRoleRow = Tables<'user_roles'>;
 export type ProjectRow = Tables<'projects'>;
+export type ProjectInviteRow = Tables<'project_invites'>;
 export type ProjectTelegramSettingsRow = Tables<'project_telegram_settings'>;
 export type ReviewBatchRow = Tables<'review_batches'>;
 export type VideoRow = Tables<'videos'>;
