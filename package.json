@@ -12,6 +12,8 @@
     "dev": "npm run build:shared && npm run dev --workspace=@relay/web",
     "worker:transcode": "npm run build:shared && npm run start --workspace=@relay/transcode-worker",
     "worker:notifications": "npm run build:shared && npm run start --workspace=@relay/notifications-worker",
+    "bot:signup": "node scripts/telegram-signup.mjs",
+    "bot:setup": "node --env-file-if-exists=.env.local scripts/telegram-setup.mjs",
     "db:check": "node scripts/db.mjs check",
     "db:migrate": "node scripts/db.mjs migrate",
     "db:seed": "node scripts/db.mjs seed",

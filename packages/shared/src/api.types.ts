@@ -4,6 +4,7 @@ import type { CommentReplyRow, CommentRow, SubtitleRow, VideoRow } from './datab
 import {
   acceptInviteSchema,
   completeUploadSchema,
+  telegramMiniAppSchema,
   createBatchSchema,
   createCommentSchema,
   createProjectSchema,
@@ -25,6 +26,7 @@ export const API_ROUTES = {
   subtitles: '/api/subtitles',
   projects: '/api/projects',
   invitesAccept: '/api/invites/accept',
+  telegramMiniApp: '/api/auth/telegram-mini-app',
 } as const;
 
 export type ApiErrorCode =
@@ -108,6 +110,13 @@ export interface AcceptInviteResponse {
   projectId: string;
 }
 
+export type TelegramMiniAppRequest = z.infer<typeof telegramMiniAppSchema>;
+export interface TelegramMiniAppResponse {
+  accessToken: string;
+  refreshToken: string;
+  startParam: string | null;
+}
+
 export interface RelayApiContract {
   'POST /api/batches': { request: CreateBatchRequest; response: CreateBatchResponse };
   'POST /api/uploads/init': { request: InitUploadsRequest; response: InitUploadsResponse };
@@ -120,4 +129,5 @@ export interface RelayApiContract {
   'POST /api/uploads/retry': { request: RetryUploadRequest; response: RetryUploadResponse };
   'POST /api/projects': { request: CreateProjectRequest; response: CreateProjectResponse };
   'POST /api/invites/accept': { request: AcceptInviteRequest; response: AcceptInviteResponse };
+  'POST /api/auth/telegram-mini-app': { request: TelegramMiniAppRequest; response: TelegramMiniAppResponse };
 }

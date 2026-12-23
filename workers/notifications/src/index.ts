@@ -43,10 +43,11 @@ async function deliver(row: NotificationDeliveryRow): Promise<void> {
   const threadRaw =
     chatId === process.env.TELEGRAM_DEFAULT_CHAT_ID ? (process.env.TELEGRAM_DEFAULT_THREAD_ID ?? '') : '';
   const thread = /^-?\d+$/.test(threadRaw) ? Number(threadRaw) : undefined;
-  const appBaseUrl = (process.env.APP_BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
+  const appBaseUrl = (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
   const type = (NOTIFICATION_TYPES as readonly string[]).includes(typeRow.name)
     ? (typeRow.name as NotificationType)
     : null;
+  const botUsername = process.env.TELEGRAM_BOT_USERNAME || (await lookupBotUsername(token));
 
   await sendTelegram({
     token,
@@ -58,6 +59,7 @@ async function deliver(row: NotificationDeliveryRow): Promise<void> {
       projectId: notification.project_id,
       projectName: project.name,
       appBaseUrl,
+      ...(botUsername ? { botUsername } : {}),
     }),
   });
   await markSent(row.id);
@@ -94,6 +96,20 @@ async function markFailed(row: NotificationDeliveryRow, message: string): Promis
     send_after: new Date(Date.now() + delayMs).toISOString(),
   });
   if (insertError) throw new Error(insertError.message);
+}
+
+let cachedBotUsername: string | undefined;
+
+async function lookupBotUsername(token: string): Promise<string | undefined> {
+  if (cachedBotUsername) return cachedBotUsername;
+  try {
+    const response = await fetch(`https://api.telegram.org/bot${token}/getMe`, { method: 'POST' });
+    const body = (await response.json()) as { ok?: boolean; result?: { username?: string } };
+    cachedBotUsername = body.ok ? body.result?.username : undefined;
+  } catch {
+    cachedBotUsername = undefined;
+  }
+  return cachedBotUsername;
 }
 
 async function tick(): Promise<void> {

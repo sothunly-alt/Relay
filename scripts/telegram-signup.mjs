@@ -101,7 +101,12 @@ async function handleCallback(callback) {
     chat_id: callback.message.chat.id,
     text: failure
       ? failure
-      : `Confirmed. This Telegram account is now locked to ${request.email}.\nOpen Relay and log in:\n${appUrl}/login\n\nA Telegram Mini App button replaces this link once the site has a public https address.`,
+      : appUrl.startsWith('https://')
+        ? `Confirmed. This Telegram account is now locked to ${request.email}. Open Relay from the button below.`
+        : `Confirmed. This Telegram account is now locked to ${request.email}.\nOpen Relay and log in:\n${appUrl}/login`,
+    ...(!failure && appUrl.startsWith('https://')
+      ? { reply_markup: { inline_keyboard: [[{ text: 'Open Relay', web_app: { url: appUrl } }]] } }
+      : {}),
   });
 }
 

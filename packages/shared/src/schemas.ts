@@ -111,3 +111,7 @@ export const updateNotificationSchema = z.object({
   type: z.enum(NOTIFICATION_TYPES),
   enabled: z.boolean(),
 });
+
+export const telegramMiniAppSchema = z.object({
+  initData: z.string().trim().min(1).max(4096),
+});

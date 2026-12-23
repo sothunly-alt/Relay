@@ -1,4 +1,4 @@
-import type { Json, NotificationType } from '@relay/shared';
+import { telegramMiniAppLink, type Json, type NotificationType } from '@relay/shared';
 
 export function formatNotification(input: {
   type: NotificationType | null;
@@ -6,11 +6,14 @@ export function formatNotification(input: {
   projectId: string;
   projectName: string;
   appBaseUrl: string;
+  botUsername?: string;
 }): string {
   const payload = asRecord(input.payload);
   const projectId = text(payload.projectId) || input.projectId;
   const batchId = text(payload.batchId);
-  const link = batchId ? `${input.appBaseUrl}/projects/${projectId}/batches/${batchId}` : input.appBaseUrl;
+  const webLink = batchId ? `${input.appBaseUrl}/projects/${projectId}/batches/${batchId}` : input.appBaseUrl;
+  const startParam = `p${projectId.replaceAll('-', '')}`;
+  const link = input.botUsername ? telegramMiniAppLink(input.botUsername, startParam) : webLink;
   const batchTitle = text(payload.batchTitle) || 'a batch';
   const videoTitle = text(payload.videoTitle) || 'a video';
   const count = Number(payload.count ?? 1);
