@@ -1,4 +1,4 @@
-import { newVersionSchema, uuidSchema } from '@relay/shared';
+import { newVersionSchema, uuidSchema, type CommentStatus } from '@relay/shared';
 import { getBatch, getVideo, requireMember, requireUser } from '../../../../../lib/server/auth';
 import { ApiError, json, throwDbError, withApi } from '../../../../../lib/server/http';
 import { isVideoMimeType, masterStorageKey, uploadPartCount } from '../../../../../lib/server/keys';
@@ -8,8 +8,8 @@ import { createAdminClient } from '../../../../../lib/server/supabase';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-// Starts the upload of the next version of a video. Notes still open on the
-// current version are carried over to the new one, so reviewers can check them.
+// Starts the upload of the next version of a video. Notes that aren't resolved yet
+// (open or fixed) are carried over with their status, so reviewers can check them.
 export const POST = withApi(async (request, context) => {
   const user = await requireUser();
   const videoId = uuidSchema.parse((await context.params).videoId);
@@ -60,7 +60,7 @@ export const POST = withApi(async (request, context) => {
     });
     if (fileError) throwDbError(fileError);
 
-    await carryOpenNotes(current.id, versionId, user.id);
+    await carryUnresolvedNotes(current.id, versionId, user.id);
 
     uploadId = await createMultipartUpload(key, body.file.type);
     const { error: uploadError } = await admin.from('video_uploads').update({ upload_id: uploadId }).eq('version_id', versionId);
@@ -80,7 +80,7 @@ export const POST = withApi(async (request, context) => {
   }
 });
 
-async function carryOpenNotes(fromVersionId: string, toVersionId: string, userId: string) {
+async function carryUnresolvedNotes(fromVersionId: string, toVersionId: string, userId: string) {
   const admin = createAdminClient();
   const { data, error } = await admin.from('comments').select('id, author_id, body, timestamp_ms').eq('version_id', fromVersionId);
   if (error) throwDbError(error);
@@ -92,20 +92,20 @@ async function carryOpenNotes(fromVersionId: string, toVersionId: string, userId
     .in('comment_id', data.map((c) => c.id))
     .order('changed_at', { ascending: false });
   if (changesError) throwDbError(changesError);
-  const latest = new Map<string, string>();
+  const latest = new Map<string, CommentStatus>();
   for (const s of changes ?? []) if (!latest.has(s.comment_id)) latest.set(s.comment_id, s.status);
 
-  const open = data.filter((c) => (latest.get(c.id) ?? 'open') === 'open');
-  if (open.length === 0) return;
+  const unresolved = data.filter((c) => latest.get(c.id) !== 'resolved');
+  if (unresolved.length === 0) return;
 
   const { data: carried, error: insertError } = await admin
     .from('comments')
-    .insert(open.map((c) => ({ version_id: toVersionId, author_id: c.author_id, body: c.body, timestamp_ms: c.timestamp_ms, carried_from_id: c.id })))
-    .select('id');
+    .insert(unresolved.map((c) => ({ version_id: toVersionId, author_id: c.author_id, body: c.body, timestamp_ms: c.timestamp_ms, carried_from_id: c.id })))
+    .select('id, carried_from_id');
   if (insertError) throwDbError(insertError);
 
   const { error: statusError } = await admin
     .from('comment_status_changes')
-    .insert((carried ?? []).map((c) => ({ comment_id: c.id, status: 'open' as const, changed_by: userId })));
+    .insert((carried ?? []).map((c) => ({ comment_id: c.id, status: latest.get(c.carried_from_id ?? '') ?? ('open' as const), changed_by: userId })));
   if (statusError) throwDbError(statusError);
 }

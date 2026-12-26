@@ -164,10 +164,16 @@ All payloads and response types are exported from `@relay/shared` (`packages/sha
 | `POST /api/uploads/complete` | `{ versionId, uploadId, parts[{ partNumber, etag }] }` | `{ state: 'processing' }` |
 | `GET /api/playback/[versionId]` | — | `{ proxyUrl, thumbUrl, subtitles[{ lang, url }] }` |
 | `POST /api/comments` | `{ versionId, body, timestampMs?, parentId? }` | `comment` |
-| `PATCH /api/comments/[id]` | `{ resolved }` | `comment` plus `status` (`resolved` or `open`) |
+| `PATCH /api/comments/[id]` | `{ status }` (`open`, `fixed` or `resolved`) | `comment` plus `status`. Editors set `open`/`fixed`; only reviewers and admins resolve a note or reopen a resolved one |
 | `POST /api/status` | `{ videoId, versionId, decision, message? }` | `video` |
 | `POST /api/subtitles` | `{ versionId, lang, file }` (multipart) | `subtitle` |
 | `POST /api/uploads/retry` | `{ versionId }` | `{ state: 'processing' }` |
+| `PATCH /api/me` | `{ fullName }` | `{ fullName }` |
+| `PATCH` / `DELETE /api/projects/[projectId]/members/[userId]` | `{ role?, telegramUsername? }` / — | Admins only. Refuses to leave a project without an admin |
+| `GET` / `POST` / `DELETE /api/projects/[projectId]/telegram` | — | Admins only: group status and add link / send a test message / disconnect |
+| `DELETE /api/projects/[projectId]/invites` | `{ role }` | Admins only. Resets the shareable link of that role (reviewer or editor) |
+| `POST /api/notifications/[id]/retry` | — | Admins only. Queues a message again if Telegram certainly never got it |
+| `GET /api/telegram/status` | — | `{ [projectId]: { state, error } }` for the caller’s projects |
 
 ---
 

@@ -1,6 +1,9 @@
 import { z } from "zod";
 import {
+  COMMENT_STATUSES,
   INVITE_ROLES,
+  LINK_ROLES,
+  MEMBER_ROLES,
   NOTIFICATION_TYPES,
   PROJECT_COLORS,
   REVIEW_DECISIONS,
@@ -54,7 +57,7 @@ export const createCommentSchema = z.object({
 });
 
 export const updateCommentSchema = z.object({
-  resolved: z.boolean(),
+  status: z.enum(COMMENT_STATUSES),
 });
 
 export const updateVideoStatusSchema = z.object({
@@ -75,7 +78,7 @@ export const subtitleFieldsSchema = z.object({
 export const createProjectSchema = z.object({
   name: z.string().trim().min(1).max(80),
   color: z.enum(PROJECT_COLORS),
-  inviteRole: z.enum(INVITE_ROLES),
+  inviteRole: z.enum(LINK_ROLES),
   emails: z
     .array(z.string().trim().toLowerCase().pipe(z.email()))
     .max(50)
@@ -86,6 +89,10 @@ export const acceptInviteSchema = z.object({
   token: z.string().regex(/^[0-9a-f]{24}$/),
 });
 
+export const resetInviteLinkSchema = z.object({
+  role: z.enum(LINK_ROLES),
+});
+
 export const createInviteSchema = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email()),
   role: z.enum(INVITE_ROLES),
@@ -93,6 +100,7 @@ export const createInviteSchema = z.object({
 
 // Stored without the leading @; empty clears it.
 export const updateMemberSchema = z.object({
+  role: z.enum(MEMBER_ROLES).optional(),
   telegramUsername: z
     .string()
     .trim()
@@ -104,7 +112,12 @@ export const updateMemberSchema = z.object({
           /^(?:[A-Za-z0-9_]{5,32})?$/,
           "Telegram usernames are 5–32 letters, digits or _",
         ),
-    ),
+    )
+    .optional(),
+});
+
+export const updateMeSchema = z.object({
+  fullName: z.string().trim().min(1).max(80),
 });
 
 export const updateNotificationSchema = z.object({

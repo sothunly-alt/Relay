@@ -1,4 +1,5 @@
 import 'server-only';
+import { readGroupCode } from '@relay/shared';
 import { createAdminClient } from './supabase';
 import { appBaseUrl, miniAppReady, telegramApi } from './telegram';
 
@@ -8,7 +9,7 @@ interface TelegramUser {
 }
 
 interface TelegramMessage {
-  chat: { id: number };
+  chat: { id: number; type?: string; title?: string };
   text?: string;
   from?: TelegramUser;
 }
@@ -34,6 +35,7 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<void
 async function handleMessage(message: TelegramMessage): Promise<void> {
   const text = String(message.text ?? '').trim();
   if (!text.startsWith('/start')) return;
+  if (text.includes('cg_')) return connectGroup(message.chat, text);
   const codeMatch = text.match(/su_([0-9a-f]{16})/i);
   const code = codeMatch?.[1];
   const from = message.from ?? { id: 0 };
@@ -77,6 +79,33 @@ async function handleMessage(message: TelegramMessage): Promise<void> {
     text: `Confirm ${request.email} for Relay? This locks the account to this Telegram user.`,
     reply_markup: { inline_keyboard: [[{ text: 'Confirm account', callback_data: `suok_${code}` }]] },
   });
+}
+
+// "/start cg_…" in a group: an admin pressed "Add bot to group" in Relay's Telegram settings.
+// scripts/telegram-signup.mjs does the same for local polling.
+async function connectGroup(chat: TelegramMessage['chat'], text: string): Promise<void> {
+  const reply = (message: string) => telegramApi('sendMessage', { chat_id: chat.id, text: message });
+  if (chat.type !== 'group' && chat.type !== 'supergroup') {
+    await reply('Press "Add bot to group" in Relay and pick a group.');
+    return;
+  }
+  const code = readGroupCode(text, process.env.TELEGRAM_BOT_TOKEN ?? '');
+  const admin = createAdminClient();
+  const { data: project } = code ? await admin.from('projects').select('id, name').eq('id', code.projectId).maybeSingle() : { data: null };
+  if (!code || !project) {
+    await reply('This link expired. Open Telegram settings in Relay and press "Add bot to group" again.');
+    return;
+  }
+  const { data: current } = await admin.from('project_telegram_settings').select('chat_id, updated_at').eq('project_id', project.id).maybeSingle();
+  // The link is visible in the group, so it must not work a second time somewhere else.
+  if (current && current.chat_id !== String(chat.id) && Date.parse(current.updated_at) > code.issuedAt) {
+    await reply('This link was already used. Press "Add bot to group" in Relay again.');
+    return;
+  }
+  const { error } = await admin
+    .from('project_telegram_settings')
+    .upsert({ project_id: project.id, chat_id: String(chat.id) }, { onConflict: 'project_id' });
+  await reply(error ? 'Could not connect this group. Try again.' : `Connected. Relay posts updates for ${project.name} here.`);
 }
 
 async function handleCallback(callback: TelegramCallback): Promise<void> {

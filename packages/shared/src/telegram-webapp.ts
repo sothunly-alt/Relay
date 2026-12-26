@@ -69,6 +69,30 @@ export function validateTelegramInitData(
   };
 }
 
+const GROUP_CODE_MS = 60 * 60_000;
+
+function groupCodeMac(body: string, botToken: string): string {
+  return createHmac('sha256', botToken).update(`relay-group:${body}`).digest().subarray(0, 16).toString('base64url');
+}
+
+// Signed start parameter that ties a Telegram group to a project. Works for one hour.
+// "cg_" + project id (32 hex) + issue time (base36 seconds) + MAC: Telegram allows 64 characters.
+export function createGroupCode(projectId: string, botToken: string, now = Date.now()): string {
+  if (!botToken) throw new Error('TELEGRAM_BOT_TOKEN is missing');
+  const body = projectId.replaceAll('-', '') + Math.floor(now / 1000).toString(36);
+  return `cg_${body}${groupCodeMac(body, botToken)}`;
+}
+
+export function readGroupCode(text: string, botToken: string, now = Date.now()): { projectId: string; issuedAt: number } | null {
+  const match = text.match(/cg_(([0-9a-f]{32})([0-9a-z]{6}))([\w-]{22})(?![\w-])/);
+  if (!match || !botToken) return null;
+  const [, body, hex, time, mac] = match as unknown as [string, string, string, string, string];
+  if (!timingSafeEqual(Buffer.from(mac), Buffer.from(groupCodeMac(body, botToken)))) return null;
+  const issuedAt = parseInt(time, 36) * 1000;
+  if (now - issuedAt > GROUP_CODE_MS) return null;
+  return { projectId: hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5'), issuedAt };
+}
+
 export function telegramMiniAppLink(botUsername: string, startParam?: string | null): string {
   const bot = botUsername.replace(/^@/, '');
   const base = `https://t.me/${bot}?startapp`;

@@ -35,6 +35,7 @@ export const GET = withApi(async (request) => {
   ]);
   if (project.error) throwDbError(project.error);
   if (role.error) throwDbError(role.error);
+  if (role.data.name === 'admin') throw new ApiError(404, 'NOT_FOUND', 'This invite link expired or does not exist');
 
   const names = (members.data ?? []) as unknown as { users: { full_name: string | null } | null }[];
   return json({

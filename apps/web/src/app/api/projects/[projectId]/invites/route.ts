@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { INVITE_ROLES, createInviteSchema, uuidSchema } from '@relay/shared';
+import { LINK_ROLES, createInviteSchema, resetInviteLinkSchema, uuidSchema } from '@relay/shared';
 import { requireMember, requireUser } from '../../../../../lib/server/auth';
 import { ApiError, json, throwDbError, withApi } from '../../../../../lib/server/http';
 import { createAdminClient } from '../../../../../lib/server/supabase';
@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 
 type InviteRow = { id: string; token: string | null; email: string | null; created_at: string; roles: { name: string } | null };
 
-// The project's link per invite role (one is made when none is live) and its pending email invites.
+// The project's link per shareable role (one is made when none is live) and its pending email invites.
 export const GET = withApi(async (_request, context) => {
   const user = await requireUser();
   const projectId = uuidSchema.parse((await context.params).projectId);
@@ -28,7 +28,7 @@ export const GET = withApi(async (_request, context) => {
   };
 
   let invites = await load();
-  const missing = INVITE_ROLES.filter((r) => !invites.some((i) => i.token && i.roles?.name === r));
+  const missing = LINK_ROLES.filter((r) => !invites.some((i) => i.token && i.roles?.name === r));
   if (missing.length) {
     const { data: roles, error } = await admin.from('roles').select('id, name').in('name', missing);
     if (error) throwDbError(error);
@@ -41,7 +41,7 @@ export const GET = withApi(async (_request, context) => {
 
   const link = (role: string) => invites.find((i) => i.token && i.roles?.name === role)?.token ?? null;
   return json({
-    links: { reviewer: link('reviewer'), editor: link('editor'), admin: link('admin') },
+    links: { reviewer: link('reviewer'), editor: link('editor') },
     pending: invites
       .filter((i) => i.email)
       .map((i) => ({ id: i.id, email: i.email, role: i.roles?.name, createdAt: i.created_at })),
@@ -87,6 +87,21 @@ export const POST = withApi(async (request, context) => {
     if (mailError) throw new ApiError(502, 'INTERNAL_ERROR', inviteMailMessage(mailError.code));
   }
   return json({ joined: false }, 201);
+});
+
+// "Reset link": the old link stops working. The next GET makes a new one.
+export const DELETE = withApi(async (request, context) => {
+  const user = await requireUser();
+  const projectId = uuidSchema.parse((await context.params).projectId);
+  await requireMember(user.id, projectId, ['admin']);
+  const { role: name } = resetInviteLinkSchema.parse(await request.json());
+
+  const admin = createAdminClient();
+  const { data: role, error: roleError } = await admin.from('roles').select('id').eq('name', name).single();
+  if (roleError) throwDbError(roleError);
+  const { error } = await admin.from('project_invites').delete().eq('project_id', projectId).eq('role_id', role.id).not('token', 'is', null);
+  if (error) throwDbError(error);
+  return json({ reset: true });
 });
 
 function inviteMailMessage(code: string | undefined): string {

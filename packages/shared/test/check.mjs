@@ -4,6 +4,14 @@ import {
   API_ROUTES,
   MAX_UPLOAD_BYTES,
   UPLOAD_PART_SIZE_BYTES,
+  canRetryDelivery,
+  canSetCommentStatus,
+  createInviteSchema,
+  resetInviteLinkSchema,
+  createGroupCode,
+  readGroupCode,
+  updateMeSchema,
+  updateMemberSchema,
   isSafeStorageKey,
   isVideoMimeType,
   masterStorageKey,
@@ -12,6 +20,7 @@ import {
   telegramMiniAppLink,
   thumbStorageKey,
   toWebVtt,
+  updateCommentSchema,
   completeUploadSchema,
   uploadPartCount,
   validateTelegramInitData,
@@ -69,5 +78,49 @@ assert.equal(session.user.id, 42);
 assert.equal(session.user.username, 'reviewer_one');
 assert.throws(() => validateTelegramInitData(initData, 'wrong-token', authDate + 10));
 assert.throws(() => validateTelegramInitData(initData, botToken, authDate + 60 * 60 * 25));
+
+// Editors move notes between open and fixed; only reviewers and admins resolve or reopen a resolved one.
+assert.equal(canSetCommentStatus('editor', 'open', 'fixed'), true);
+assert.equal(canSetCommentStatus('editor', 'fixed', 'open'), true);
+assert.equal(canSetCommentStatus('editor', 'fixed', 'resolved'), false);
+assert.equal(canSetCommentStatus('editor', 'resolved', 'open'), false);
+assert.equal(canSetCommentStatus('editor', 'resolved', 'fixed'), false);
+assert.equal(canSetCommentStatus('reviewer', 'fixed', 'resolved'), true);
+assert.equal(canSetCommentStatus('reviewer', 'resolved', 'open'), true);
+assert.equal(canSetCommentStatus('reviewer', 'open', 'fixed'), false);
+assert.equal(canSetCommentStatus('admin', 'resolved', 'open'), true);
+assert.equal(updateCommentSchema.safeParse({ status: 'fixed' }).success, true);
+assert.equal(updateCommentSchema.safeParse({ status: 'done' }).success, false);
+
+// Group connect codes fit Telegram's start parameter, expire after an hour and can't be forged.
+const groupProject = '22222222-2222-4222-8222-222222222201';
+const groupCode = createGroupCode(groupProject, botToken, 1_800_000_000_000);
+assert.ok(groupCode.length <= 64 && /^[\w-]+$/.test(groupCode));
+assert.equal(readGroupCode(`/start@relay_bot ${groupCode}`, botToken, 1_800_000_060_000)?.projectId, groupProject);
+assert.equal(readGroupCode(groupCode, botToken, 1_800_000_000_000 + 61 * 60_000), null);
+assert.equal(readGroupCode(groupCode, 'wrong-token', 1_800_000_060_000), null);
+assert.equal(readGroupCode(groupCode.replace('cg_2', 'cg_3'), botToken, 1_800_000_060_000), null);
+assert.equal(updateMemberSchema.safeParse({ role: 'editor' }).success, true);
+assert.equal(updateMemberSchema.safeParse({ role: 'owner' }).success, false);
+assert.equal(updateMeSchema.safeParse({ fullName: '   ' }).success, false);
+
+// Retry is offered only when no attempt can have reached the group.
+const kicked = { status: 'failed', error: 'Forbidden: bot was kicked from the supergroup chat' };
+const unsure = { status: 'failed', error: 'Telegram request failed' };
+const cancelled = { status: 'failed', error: 'The Telegram group was disconnected' };
+assert.equal(canRetryDelivery([kicked, kicked, kicked]), true);
+assert.equal(canRetryDelivery([cancelled]), true);
+assert.equal(canRetryDelivery([cancelled, kicked]), true);
+assert.equal(canRetryDelivery([]), false);
+assert.equal(canRetryDelivery([kicked]), false);
+assert.equal(canRetryDelivery([kicked, unsure, kicked]), false);
+assert.equal(canRetryDelivery([unsure, kicked, kicked]), false);
+assert.equal(canRetryDelivery([{ status: 'failed', error: 'Telegram request failed (502)' }, kicked, kicked]), false);
+assert.equal(canRetryDelivery([{ status: 'pending', error: null }, kicked, kicked]), false);
+assert.equal(canRetryDelivery([{ status: 'sent', error: null }, kicked, kicked]), false);
+
+// Admins are invited by email only.
+assert.equal(createInviteSchema.safeParse({ email: 'a@example.com', role: 'admin' }).success, true);
+assert.equal(resetInviteLinkSchema.safeParse({ role: 'admin' }).success, false);
 
 console.log('shared checks passed');

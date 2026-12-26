@@ -3,6 +3,15 @@ import { processJob } from './complete.js';
 
 const workerId = process.env.TRANSCODE_WORKER_ID || `ffmpeg-${process.pid}`;
 let stopping = false;
+let currentJob: string | null = null;
+
+// tick() reports between jobs. A long conversion would look offline without this.
+setInterval(() => {
+  if (!currentJob) return;
+  void createAdmin()
+    .rpc('touch_converter', { p_converter_id: workerId, p_current_job_id: currentJob })
+    .then(({ error }) => error && console.error('converter heartbeat failed', error.message));
+}, 30_000).unref();
 
 process.on('SIGINT', () => {
   stopping = true;
@@ -30,7 +39,12 @@ async function tick(): Promise<void> {
   });
   if (error) throw new Error(error.message);
   for (const job of data ?? []) {
-    await processJob(job);
+    currentJob = job.id;
+    try {
+      await processJob(job);
+    } finally {
+      currentJob = null;
+    }
   }
 }
 

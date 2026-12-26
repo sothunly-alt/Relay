@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { readGroupCode } from '@relay/shared';
 
 process.loadEnvFile(new URL('../.env.local', import.meta.url));
 
@@ -41,9 +42,31 @@ async function confirm(request, telegramUserId) {
   return null;
 }
 
+// Same as connectGroup in apps/web/src/lib/server/telegram-bot.ts.
+async function connectGroup(chat, text) {
+  const reply = (message) => telegram('sendMessage', { chat_id: chat.id, text: message });
+  if (chat.type !== 'group' && chat.type !== 'supergroup') return reply('Press "Add bot to group" in Relay and pick a group.');
+  const code = readGroupCode(text, token);
+  const { data: project } = code
+    ? await supabase.from('projects').select('id, name').eq('id', code.projectId).maybeSingle()
+    : { data: null };
+  if (!project) return reply('This link expired. Open Telegram settings in Relay and press "Add bot to group" again.');
+  const { data: current } = await supabase.from('project_telegram_settings').select('chat_id, updated_at').eq('project_id', project.id).maybeSingle();
+  // The link is visible in the group, so it must not work a second time somewhere else.
+  if (current && current.chat_id !== String(chat.id) && Date.parse(current.updated_at) > code.issuedAt) {
+    return reply('This link was already used. Press "Add bot to group" in Relay again.');
+  }
+  const { error } = await supabase
+    .from('project_telegram_settings')
+    .upsert({ project_id: project.id, chat_id: String(chat.id) }, { onConflict: 'project_id' });
+  console.log(`connect_group ok=${!error}`);
+  return reply(error ? 'Could not connect this group. Try again.' : `Connected. Relay posts updates for ${project.name} here.`);
+}
+
 async function handleMessage(message) {
   const text = String(message.text ?? '').trim();
   if (!text.startsWith('/start')) return;
+  if (text.includes('cg_')) return connectGroup(message.chat, text);
   const codeMatch = text.match(/su_([0-9a-f]{16})/i);
   const code = codeMatch?.[1];
   const from = message.from ?? {};
